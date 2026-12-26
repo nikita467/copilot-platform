@@ -5,7 +5,7 @@
 ## Первый запуск
 
 1. Установи зависимости: `pnpm install`.
-2. Создай файл с настройками: `cp .env.example .env.local`. Git его не видит.
+2. Создай файл с настройками: `copy .env.example .env.local` в Windows, `cp .env.example .env.local` в macOS и Linux. Git его не видит.
 3. Впиши в `.env.local` два значения:
    - `DEMO_PASSWORD` — общий пароль демо-пользователей, не короче 12 символов. Если в нём есть `#` или пробелы, возьми его в кавычки.
    - `NEXTAUTH_SECRET` — ключ для cookie входа. Создать: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
