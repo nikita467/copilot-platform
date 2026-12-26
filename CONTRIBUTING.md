@@ -4,16 +4,19 @@
 
 Нужны Node.js (LTS), pnpm и Docker.
 
+1. Установи зависимости: `pnpm install`.
+2. Скопируй `.env.example` в `.env.local`: в Windows `copy .env.example .env.local`, в macOS и Linux `cp .env.example .env.local`.
+3. Впиши в `.env.local` два значения: `DEMO_PASSWORD` — общий пароль демо-пользователей (не короче 12 символов), и `NEXTAUTH_SECRET` — ключ для cookie входа. Как его создать, написано в `.env.example`.
+4. Запусти базу и приложение:
+
 ```bash
-pnpm install
-cp .env.example .env.local
 pnpm db:up       # запустить локальный PostgreSQL
 pnpm db:migrate  # создать таблицы
 pnpm db:seed     # загрузить демо-проект «Кварта»
 pnpm dev         # http://localhost:3000
 ```
 
-Перед `pnpm db:seed` впиши в `.env.local` два значения: `DEMO_PASSWORD` — общий пароль демо-пользователей (не короче 12 символов), и `NEXTAUTH_SECRET` — ключ для cookie входа. Как его создать, написано в `.env.example`. Войти можно под любой почтой из `src/seed/demo-users.ts` с паролем `DEMO_PASSWORD`.
+Войти можно под любой почтой из `src/seed/demo-users.ts` с паролем `DEMO_PASSWORD`.
 
 Остановить базу: `pnpm db:down`.
 
@@ -49,12 +52,14 @@ Docker Compose читает переменные из терминала или 
 
 ## Перед pull request
 
-Должно пройти без ошибок (то же самое проверяет CI):
+Должно пройти без ошибок:
 
 ```bash
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
 Тесты с настоящей базой (`*.db.test.ts`) запускаются отдельно, при запущенной базе: `pnpm test:db`. Они работают в отдельной базе из `TEST_DATABASE_URL` (по умолчанию `copilot_test` на том же сервере), сами создают её и накатывают миграции. Твоя рабочая база и всё, что ты сделал в приложении руками, их не касается. Почему так — в [ADR 0004](docs/decisions/0004-test-database.md). В CI для них поднимается временная база.
+
+Если менялись экраны, вход или права, запусти и сквозные тесты: `pnpm test:e2e` (подробнее — в [tests/e2e](tests/e2e/README.md)). CI проверяет всё это на каждый pull request.
 
 Для нового экрана или компонента пройди [чек-лист доступности](docs/accessibility.md).

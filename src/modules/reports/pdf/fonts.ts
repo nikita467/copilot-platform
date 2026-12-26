@@ -5,7 +5,7 @@ import { Font } from "@react-pdf/renderer";
 import { FONT_FAMILY } from "./print-theme";
 
 // Встроенные шрифты PDF не знают кириллицы, поэтому Inter лежит рядом (fonts/, лицензия OFL).
-// На Vercel файлы попадают благодаря outputFileTracingIncludes в next.config.ts.
+// В сборку для сервера файлы попадают благодаря outputFileTracingIncludes в next.config.ts.
 const FONTS_DIR = path.join(process.cwd(), "src/modules/reports/pdf/fonts");
 
 /** Длиннее в строке не поместится: ссылку или слово без пробелов придётся разорвать. */
