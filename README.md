@@ -147,7 +147,7 @@
 - **Порт 5432 занят** (`port is already allocated`): остановите другой PostgreSQL или контейнер на этом порту и повторите `pnpm db:up`.
 - **Порт 3000 занят:** запустите `pnpm dev --port 3001` и укажите в `.env.local` `NEXTAUTH_URL=http://localhost:3001`.
 
-Другие проблемы, например со входом, разобраны в [инструкции по запуску](docs/deploy.md).
+Другие проблемы, например со входом, разобраны в [инструкции по запуску](docs/local-setup.md).
 
 ## Тесты
 
@@ -176,7 +176,7 @@
 - **Экскурсия:** [«Покажи за 2 минуты»](docs/decisions/0017-tour.md)
 - **Тесты:** [отдельная база](docs/decisions/0004-test-database.md), [сквозные тесты](docs/decisions/0014-e2e-tests.md)
 
-Подробнее: [как вносить изменения](CONTRIBUTING.md), [чек-лист доступности](docs/accessibility.md), [запуск на своём компьютере](docs/deploy.md), [безопасность](SECURITY.md).
+Подробнее: [как вносить изменения](CONTRIBUTING.md), [чек-лист доступности](docs/accessibility.md), [запуск на своём компьютере](docs/local-setup.md), [безопасность](SECURITY.md).
 
 ## Что дальше
 
