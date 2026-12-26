@@ -10,14 +10,14 @@
 
 Таблица `audit_log`, одна строка — одно событие:
 
-| Вопрос                       | Колонка                                                                                                                                               |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Когда                        | `created_at`                                                                                                                                          |
-| Автор: человек или ассистент | `actor_type`: `human` / `assistant`                                                                                                                   |
-| Кто                          | `actor_member_id` → `team_members`                                                                                                                    |
-| Что сделал                   | `action`: `created` / `updated` / `deleted` / `run`                                                                                                   |
-| Над чем                      | `entity_type` (`task`, `team_member`, `notification`, `assistant_proposal`, `agent`, `ai_service`, `knowledge_entry`, `knowledge_link`) + `entity_id` |
-| До и после                   | `before`, `after` (jsonb)                                                                                                                             |
+| Вопрос                       | Колонка                                                                                                                                                                                                                                             |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Когда                        | `created_at`                                                                                                                                                                                                                                        |
+| Автор: человек или ассистент | `actor_type`: `human` / `assistant`                                                                                                                                                                                                                 |
+| Кто                          | `actor_member_id` → `team_members`                                                                                                                                                                                                                  |
+| Что сделал                   | `action`: `created` / `updated` / `deleted` / `run`                                                                                                                                                                                                 |
+| Над чем                      | `entity_type` (`task`, `team_member`, `notification`, `assistant_proposal`, `agent`, `ai_service`, `knowledge_entry`, `knowledge_link`, `room`, `room_agenda_item`, `room_vote`, `room_retro_card`, `room_outcome`, `user`, `report`) + `entity_id` |
+| До и после                   | `before`, `after` (jsonb)                                                                                                                                                                                                                           |
 
 - **У события ассистента всегда есть человек.** `actor_member_id` обязателен: для человека это он сам, для ассистента — тот, кто подтвердил действие. Так в журнале нет действий «ничьих».
 - **Только изменившиеся поля.** Сервис сам отбрасывает в `before` и `after` поля, которые не поменялись. Событие «изменено» без изменений — ошибка, а не пустая запись.
