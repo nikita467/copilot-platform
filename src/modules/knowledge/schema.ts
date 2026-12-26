@@ -1,0 +1,89 @@
+import { sql } from "drizzle-orm";
+import { check, index, pgEnum, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+
+import { baseColumns } from "@/lib/db/columns";
+import { agents } from "@/modules/agents/schema";
+import {
+  ENTRY_BODY_MAX_LENGTH,
+  ENTRY_TITLE_MAX_LENGTH,
+  KNOWLEDGE_ENTRY_TYPES,
+  KNOWLEDGE_LINK_TYPES,
+} from "@/modules/knowledge/types";
+import { tasks } from "@/modules/tasks/schema";
+import { teamMembers } from "@/modules/team/schema";
+
+export const knowledgeEntryType = pgEnum("knowledge_entry_type", KNOWLEDGE_ENTRY_TYPES);
+export const knowledgeLinkType = pgEnum("knowledge_link_type", KNOWLEDGE_LINK_TYPES);
+
+/** Записи базы знаний (ADR 0007). Текст обычный, без разметки. */
+export const knowledgeEntries = pgTable(
+  "knowledge_entries",
+  {
+    ...baseColumns,
+    title: text("title").notNull(),
+    type: knowledgeEntryType("type").notNull(),
+    body: text("body").notNull(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => teamMembers.id),
+  },
+  (table) => [
+    index("knowledge_entries_type_idx").on(table.type),
+    check(
+      "knowledge_entries_title_length",
+      sql`char_length(${table.title}) between 1 and ${sql.raw(String(ENTRY_TITLE_MAX_LENGTH))}`,
+    ),
+    check(
+      "knowledge_entries_body_length",
+      sql`char_length(${table.body}) between 1 and ${sql.raw(String(ENTRY_BODY_MAX_LENGTH))}`,
+    ),
+  ],
+);
+
+/**
+ * Связи: откуда (всегда запись), куда (запись, задача или агент) и тип.
+ * На каждый вид цели своя колонка, чтобы работали внешние ключи; заполнена ровно одна.
+ */
+export const knowledgeLinks = pgTable(
+  "knowledge_links",
+  {
+    ...baseColumns,
+    type: knowledgeLinkType("type").notNull(),
+    sourceEntryId: uuid("source_entry_id")
+      .notNull()
+      .references(() => knowledgeEntries.id),
+    targetEntryId: uuid("target_entry_id").references(() => knowledgeEntries.id),
+    targetTaskId: uuid("target_task_id").references(() => tasks.id),
+    targetAgentId: uuid("target_agent_id").references(() => agents.id),
+  },
+  (table) => [
+    // Направление не важно: «А — Б» и «Б — А» с одним типом считаются дублем.
+    uniqueIndex("knowledge_links_entry_unique")
+      .on(
+        sql`least(${table.sourceEntryId}, ${table.targetEntryId})`,
+        sql`greatest(${table.sourceEntryId}, ${table.targetEntryId})`,
+        table.type,
+      )
+      .where(sql`${table.deletedAt} is null and ${table.targetEntryId} is not null`),
+    // Пустая цель уникальности не мешает: в PostgreSQL null не равен null.
+    uniqueIndex("knowledge_links_task_unique")
+      .on(table.sourceEntryId, table.targetTaskId, table.type)
+      .where(sql`${table.deletedAt} is null`),
+    uniqueIndex("knowledge_links_agent_unique")
+      .on(table.sourceEntryId, table.targetAgentId, table.type)
+      .where(sql`${table.deletedAt} is null`),
+    index("knowledge_links_target_entry_idx").on(table.targetEntryId),
+    index("knowledge_links_target_task_idx").on(table.targetTaskId),
+    index("knowledge_links_target_agent_idx").on(table.targetAgentId),
+    check(
+      "knowledge_links_one_target",
+      sql`num_nonnulls(${table.targetEntryId}, ${table.targetTaskId}, ${table.targetAgentId}) = 1`,
+    ),
+    check("knowledge_links_not_self", sql`${table.sourceEntryId} <> ${table.targetEntryId}`),
+  ],
+);
+
+export type KnowledgeEntryRow = typeof knowledgeEntries.$inferSelect;
+export type NewKnowledgeEntryRow = typeof knowledgeEntries.$inferInsert;
+export type KnowledgeLinkRow = typeof knowledgeLinks.$inferSelect;
+export type NewKnowledgeLinkRow = typeof knowledgeLinks.$inferInsert;

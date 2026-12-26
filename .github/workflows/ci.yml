@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Проверки
+    runs-on: ubuntu-latest
+    env:
+      HUSKY: 0
+    # Временная база только на время прогона. Значения как в .env.example, это не секреты.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: copilot
+          POSTGRES_PASSWORD: copilot
+          POSTGRES_DB: copilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U copilot -d copilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v7
+
+      - name: Установить pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Установить Node.js (LTS)
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - name: Установить зависимости
+        run: pnpm install --frozen-lockfile
+
+      - name: Проверить форматирование
+        run: pnpm format:check
+
+      - name: Линтер
+        run: pnpm lint
+
+      - name: Проверить типы
+        run: pnpm typecheck
+
+      - name: Модульные тесты
+        run: pnpm test
+
+      # DATABASE_URL задан только этим шагам: сборка ниже должна работать без базы.
+      - name: Миграции
+        run: pnpm db:migrate
+        env:
+          DATABASE_URL: postgresql://copilot:copilot@localhost:5432/copilot
+
+      # Тесты работают в своей базе copilot_test и создают её сами.
+      - name: Тесты с базой
+        run: pnpm test:db
+        env:
+          DATABASE_URL: postgresql://copilot:copilot@localhost:5432/copilot
+          TEST_DATABASE_URL: postgresql://copilot:copilot@localhost:5432/copilot_test
+
+      - name: Сборка
+        run: pnpm build
+
+  # Отдельная задача: идёт одновременно с «Проверками» и не задерживает их.
+  e2e:
+    name: Сквозные тесты
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HUSKY: 0
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: copilot
+          POSTGRES_PASSWORD: copilot
+          POSTGRES_DB: copilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U copilot -d copilot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v7
+
+      - name: Установить pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Установить Node.js (LTS)
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - name: Установить зависимости
+        run: pnpm install --frozen-lockfile
+
+      - name: Установить браузер
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Базу copilot_e2e, пароль и ключ входа тесты создают сами.
+      - name: Сквозные тесты
+        run: pnpm test:e2e
+        env:
+          TEST_DATABASE_URL: postgresql://copilot:copilot@localhost:5432/copilot_test
+
+      # Снимки экрана и запись шагов упавших тестов. Данные в них выдуманные.
+      - name: Сохранить отчёт
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

@@ -1,0 +1,38 @@
+import { RoleNotice } from "@/components/shared/auth/role-notice";
+import { EditEntryButton } from "@/components/shared/knowledge/edit-entry-button";
+import { EntryTypeBadge } from "@/components/shared/knowledge/entry-type-badge";
+import { formatDateTime } from "@/lib/format";
+import messages from "@/messages/ru.json";
+import type { KnowledgeEntryCard } from "@/modules/knowledge/types";
+
+const t = messages.Knowledge;
+
+type EntryDetailsProps = { entry: KnowledgeEntryCard; canEdit: boolean };
+
+/** Запись: название, тип, автор, дата и текст. Текст обычный, разметка в нём не работает. */
+export function EntryDetails({ entry, canEdit }: EntryDetailsProps) {
+  return (
+    <article className="flex flex-col gap-4 rounded-xl border bg-card p-6 text-sm text-card-foreground">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <h2 className="min-w-0 text-xl font-semibold break-words text-heading">{entry.title}</h2>
+        {canEdit ? <EditEntryButton entry={entry} /> : <RoleNotice />}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <EntryTypeBadge type={entry.type} />
+        <dl className="flex flex-wrap gap-x-6 gap-y-2">
+          <div className="flex gap-1">
+            <dt className="text-muted-foreground">{t.author}:</dt>
+            <dd>{entry.authorName}</dd>
+          </div>
+          <div className="flex gap-1">
+            <dt className="text-muted-foreground">{t.created}:</dt>
+            <dd>
+              <time dateTime={entry.createdAt}>{formatDateTime(new Date(entry.createdAt))}</time>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <p className="max-w-prose leading-6 break-words whitespace-pre-wrap">{entry.body}</p>
+    </article>
+  );
+}

@@ -1,0 +1,11 @@
+.next
+out
+build
+coverage
+test-results
+playwright-report
+node_modules
+pnpm-lock.yaml
+next-env.d.ts
+# Миграции создаёт drizzle-kit, руками их не правим.
+src/lib/db/migrations

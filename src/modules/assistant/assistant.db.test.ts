@@ -1,0 +1,72 @@
+import { asc } from "drizzle-orm";
+import { afterAll, beforeAll, expect, it } from "vitest";
+
+import { closeDb, getDb } from "@/lib/db/client";
+import { loadLocalEnv } from "@/lib/db/load-env";
+import { getAssistant } from "@/modules/assistant/service";
+import { ASSISTANT_SCENARIOS } from "@/modules/assistant/types";
+import { auditLog } from "@/modules/audit/schema";
+import { metricValues } from "@/modules/metrics/schema";
+import { notifications } from "@/modules/notifications/schema";
+import { assistantProposals } from "@/modules/proposals/schema";
+import { tasks } from "@/modules/tasks/schema";
+import { teamMembers } from "@/modules/team/schema";
+import { users } from "@/modules/users/schema";
+import { demoTaskId, MEMBER_IDS } from "@/seed/demo-data";
+import { DEMO_PROPOSALS } from "@/seed/demo-proposals";
+import { seedDemoDataForTests } from "@/seed/test-seed";
+
+// Работает с настоящей базой: pnpm test:db. Перезаписывает демо-данные, как pnpm db:seed.
+
+loadLocalEnv();
+
+const context = { now: new Date(), memberId: MEMBER_IDS.nikita };
+
+/** Полное содержимое всех таблиц. */
+async function snapshot() {
+  const db = getDb();
+  return {
+    auditLog: await db.select().from(auditLog).orderBy(asc(auditLog.id)),
+    metrics: await db.select().from(metricValues).orderBy(asc(metricValues.id)),
+    notifications: await db.select().from(notifications).orderBy(asc(notifications.id)),
+    proposals: await db.select().from(assistantProposals).orderBy(asc(assistantProposals.id)),
+    tasks: await db.select().from(tasks).orderBy(asc(tasks.id)),
+    teamMembers: await db.select().from(teamMembers).orderBy(asc(teamMembers.id)),
+    users: await db.select().from(users).orderBy(asc(users.id)),
+  };
+}
+
+beforeAll(async () => {
+  await seedDemoDataForTests(getDb(), context.now);
+});
+afterAll(closeDb);
+
+it("все сценарии отвечают, а база до и после одинаковая", async () => {
+  const before = await snapshot();
+  expect(before.tasks.length).toBeGreaterThan(0);
+
+  for (const scenario of ASSISTANT_SCENARIOS) {
+    const answer = await getAssistant().answer(scenario, context);
+    expect(answer.summary, scenario).not.toBe("");
+  }
+
+  expect(await snapshot()).toEqual(before);
+});
+
+it("ответы считаются по данным из базы", async () => {
+  const overdue = await getAssistant().answer("overdue", context);
+  expect(overdue.sections[0].items.map((item) => item.task?.id)).toContain(demoTaskId(6));
+
+  const conversion = await getAssistant().answer("conversion_drop", context);
+  expect(conversion.summary).toContain("с 62% до 51%");
+  expect(conversion.suggestions[0]).toMatchObject({ task: { id: demoTaskId(6) }, toImpact: 2 });
+
+  const overload = await getAssistant().answer("overload", context);
+  expect(overload.suggestions[0]).toMatchObject({
+    task: { id: demoTaskId(5) },
+    toMemberId: MEMBER_IDS.nikita,
+  });
+  // Демо-карточка из уведомления — то же самое, что ассистент предложит сам.
+  const [{ title, reason, payload }] = DEMO_PROPOSALS;
+  expect(overload.suggestions[0]).toMatchObject({ title, reason, ...payload });
+});
