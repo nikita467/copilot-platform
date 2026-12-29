@@ -7,6 +7,7 @@ import { DEMO_AGENTS } from "@/seed/demo-agents";
 import { DEMO_AI_SERVICES, DEMO_SERVICE_RUNS } from "@/seed/demo-ai-services";
 import { DEMO_TASKS, DEMO_TEAM, type DemoTask } from "@/seed/demo-data";
 import { DEMO_EVENTS, type DemoAuditEvent } from "@/seed/demo-events";
+import { buildHistoryRows } from "@/seed/demo-history";
 import { DEMO_KNOWLEDGE_ENTRIES, DEMO_KNOWLEDGE_LINKS } from "@/seed/demo-knowledge";
 import { buildMetricRows } from "@/seed/demo-metrics";
 import { DEMO_NOTIFICATIONS } from "@/seed/demo-notifications";
@@ -141,21 +142,24 @@ export async function seedDemoData(
   // Хешируем до транзакции: scrypt нарочно медленный, а транзакцию лучше не держать открытой.
   const userRows = await buildUserRows(demoPassword, hash);
   const memberRows = buildMemberRows();
-  const taskRows = buildTaskRows(toLocalIsoDate(now));
+  const history = buildHistoryRows(now);
+  const taskRows = [...buildTaskRows(toLocalIsoDate(now)), ...history.tasks];
   const metricRows = buildMetricRows(toLocalIsoDate(now));
-  const events = [...DEMO_EVENTS, ...DEMO_SERVICE_RUNS];
-  const eventRows = buildEventRows(now, events);
+  const eventRows = [
+    ...buildEventRows(now, [...DEMO_EVENTS, ...DEMO_SERVICE_RUNS]),
+    ...history.events,
+  ];
   const notificationRows = buildNotificationRows(now);
   const roomRows = buildRoomRows(now);
 
   await db.transaction(async (tx) => {
     await deleteDemoRows(tx, {
-      eventIds: events.map((event) => event.id),
+      eventIds: [...DEMO_EVENTS, ...DEMO_SERVICE_RUNS, ...history.events].map(({ id }) => id),
       proposalIds: DEMO_PROPOSALS.map((proposal) => proposal.id),
       agentIds: DEMO_AGENTS.map((agent) => agent.id),
       metricIds: metricRows.map((row) => row.id),
       knowledgeEntryIds: DEMO_KNOWLEDGE_ENTRIES.map((entry) => entry.id),
-      taskIds: DEMO_TASKS.map((task) => task.id),
+      taskIds: [...DEMO_TASKS, ...history.tasks].map(({ id }) => id),
       notificationIds: DEMO_NOTIFICATIONS.map((notification) => notification.id),
       roomIds: Object.values(ROOM_IDS),
     });

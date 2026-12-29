@@ -10,9 +10,10 @@ import {
   selectRecentAuditEvents,
   selectRuns,
   selectRunStats,
+  selectStatusChanges,
 } from "@/modules/audit/repository";
 import type { AuditLogRow } from "@/modules/audit/schema";
-import type { AuditEvent, AuditEventInput } from "@/modules/audit/types";
+import type { AuditEvent, AuditEventInput, StatusChange } from "@/modules/audit/types";
 
 export const DEFAULT_RECENT_LIMIT = 20;
 export const MAX_RECENT_LIMIT = 100;
@@ -84,6 +85,11 @@ export async function listAuditEventsSince(
   executor?: DbExecutor,
 ): Promise<AuditEvent[]> {
   return selectAuditEventsSince(executor ?? getDb(), entityType, since);
+}
+
+/** Все смены статусов задач, старые сверху. По ним считается темп команды (ADR 0018). */
+export async function listTaskStatusChanges(): Promise<StatusChange[]> {
+  return selectStatusChanges(getDb(), "task");
 }
 
 export type RunStats = { runs: number; lastRunAt: Date | null };

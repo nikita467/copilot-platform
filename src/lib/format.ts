@@ -82,6 +82,18 @@ export function formatWeeks(value: number | null): string {
   return value === null ? EMPTY_VALUE : weeksFormat.format(value);
 }
 
+const daysFormat = new Intl.NumberFormat(LOCALE, {
+  style: "unit",
+  unit: "day",
+  unitDisplay: "long",
+  maximumFractionDigits: 1,
+});
+
+/** 4.5 → «4,5 дня». */
+export function formatDays(days: number): string {
+  return daysFormat.format(days);
+}
+
 const pointsFormat = new Intl.NumberFormat(LOCALE, {
   maximumFractionDigits: 1,
   signDisplay: "exceptZero",

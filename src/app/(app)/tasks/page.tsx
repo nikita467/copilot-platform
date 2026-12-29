@@ -19,7 +19,7 @@ import {
 export const metadata = sectionMetadata("tasks");
 
 /** Сколько строк у скелетона: по числу задач в демо-проекте, чтобы страница не прыгала. */
-const SKELETON_ROWS = 11;
+const SKELETON_ROWS = 23;
 /** В бэклоге только «К выполнению» — строк меньше. */
 const BACKLOG_SKELETON_ROWS = 4;
 

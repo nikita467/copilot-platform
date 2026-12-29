@@ -1,9 +1,9 @@
-import { and, count, desc, eq, gte, isNotNull, max, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNotNull, max, or, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "@/lib/db/client";
 import type { AgentActivity, AgentHistoryFilter } from "@/modules/agents/types";
 import { auditLog, type AuditLogRow, type NewAuditLogRow } from "@/modules/audit/schema";
-import type { AuditEvent } from "@/modules/audit/types";
+import type { AuditEvent, StatusChange } from "@/modules/audit/types";
 import { teamMembers } from "@/modules/team/schema";
 
 // Запросы к audit_log — только здесь. Журнал только пополняется: функций изменения и удаления нет.
@@ -98,6 +98,19 @@ export async function selectAuditEventsSince(
     .where(and(eq(auditLog.entityType, entityType), gte(auditLog.createdAt, since)))
     .orderBy(desc(auditLog.createdAt), desc(auditLog.id));
   return rows.map(({ event, actorName }) => ({ ...event, actorName }));
+}
+
+/** Все смены статуса записей одного типа, старые сверху: событие с полем status в «после». */
+export async function selectStatusChanges(
+  executor: DbExecutor,
+  entityType: AuditLogRow["entityType"],
+): Promise<StatusChange[]> {
+  const status = sql<string>`${auditLog.after}->>'status'`;
+  return executor
+    .select({ entityId: auditLog.entityId, status, at: auditLog.createdAt })
+    .from(auditLog)
+    .where(and(eq(auditLog.entityType, entityType), isNotNull(status)))
+    .orderBy(asc(auditLog.createdAt), asc(auditLog.id));
 }
 
 /** Что входит в каждый вид истории агента. */

@@ -82,8 +82,8 @@ describe("seedDemoData с настоящей базой", () => {
     await expect(seedDemoDataForTests(db, NOW)).resolves.toEqual({
       users: 5,
       members: 5,
-      tasks: 11,
-      events: 11,
+      tasks: 23,
+      events: 47,
       notifications: 3,
       proposals: 1,
       agents: 3,
@@ -158,8 +158,8 @@ describe("seedDemoData с настоящей базой", () => {
     const expectedCounts = {
       users: 5,
       members: 5,
-      tasks: 11,
-      events: 11,
+      tasks: 23,
+      events: 47,
       notifications: 3,
       proposals: 1,
       agents: 3,

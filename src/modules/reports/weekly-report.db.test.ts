@@ -14,6 +14,7 @@ import { tasks } from "@/modules/tasks/schema";
 import { getTaskList } from "@/modules/tasks/service";
 import { getTeamLoad } from "@/modules/team/service";
 import { DEMO_TASKS, demoTaskId, MEMBER_IDS } from "@/seed/demo-data";
+import { DEMO_HISTORY } from "@/seed/demo-history";
 import { AGENDA_IDS, ROOM_IDS } from "@/seed/demo-rooms";
 import { seedDemoDataForTests } from "@/seed/test-seed";
 
@@ -69,7 +70,9 @@ describe("отчёт за неделю", () => {
     expect(result.tasks.total).toBe(list.total);
     expect(result.tasks.byStatus.reduce((sum, { count }) => sum + count, 0)).toBe(list.total);
     for (const { status, count } of result.tasks.byStatus) {
-      expect(count).toBe(DEMO_TASKS.filter((task) => task.status === status).length);
+      const closedEarlier = status === "done" ? DEMO_HISTORY.length : 0;
+      const expected = DEMO_TASKS.filter((task) => task.status === status).length;
+      expect(count).toBe(expected + closedEarlier);
     }
     expect(overdue.items.length).toBeGreaterThan(0);
     expect(result.tasks.overdue).toEqual(overdue.items);
