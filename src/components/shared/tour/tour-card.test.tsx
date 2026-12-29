@@ -68,7 +68,7 @@ describe("переходы", () => {
     render(page());
     expect(screen.getByText(fillTemplate(t.progress, { step: 3, total: 7 }))).toBeDefined();
     await userEvent.click(button(t.next));
-    expect(nav.push).toHaveBeenLastCalledWith("/dashboard?tour=confirm", { scroll: false });
+    expect(nav.push).toHaveBeenLastCalledWith("/team?tour=confirm", { scroll: false });
     await userEvent.click(button(t.back));
     expect(nav.push).toHaveBeenLastCalledWith("/tasks?view=board&tour=board", { scroll: false });
   });

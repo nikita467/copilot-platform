@@ -198,3 +198,7 @@ html:has([data-tour-active="download"]) [data-tour="download"] {
   outline: 3px solid var(--ring);
   outline-offset: 4px;
 }
+/* Настоящие предложения легко спутать с примером в карточке, а их «Подтвердить» меняет задачу. */
+html:has([data-tour-active="workload"]) [data-tour-hidden="workload"] {
+  display: none;
+}

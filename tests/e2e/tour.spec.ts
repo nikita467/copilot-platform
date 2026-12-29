@@ -8,6 +8,7 @@ import { STEP_BLOCKS, TOUR_STEPS, type TourStep } from "@/modules/tour/steps";
 import { expectAccessible } from "./support/accessibility";
 import { takeDatabaseSnapshot } from "./support/database-snapshot";
 import { demoPassword, demoUser } from "./support/demo";
+import { makeDemoProposalPending } from "./support/pending-proposal";
 import { loginAs, submitLogin, userMenu } from "./support/login";
 
 // По очереди: вход соседнего теста записал бы попытку в базу во время сверки.
@@ -119,11 +120,35 @@ test("обновление страницы и «Назад» в браузер�
   await expect(tour(page)).toHaveCount(0);
 });
 
+test("настоящие предложения по нагрузке на время примера скрыты", async ({ page }) => {
+  // Соседний тест ассистента уже принял это предложение: без возврата проверка была бы пустой.
+  await makeDemoProposalPending();
+  await loginAs(page, "nikita", "/team");
+  const confirm = page.getByRole("button", { name: messages.Assistant.proposal.confirm });
+  const proposals = page.getByRole("region", { name: messages.Team.proposals });
+  await expect(proposals.locator(confirm)).toBeVisible();
+
+  await page.goto("/team?tour=suggest");
+  await expectStep(page, "suggest");
+  await expect(proposals).toHaveCount(0);
+  await expect(confirm).toHaveCount(0);
+
+  await button(page, t.next).click();
+  await expectStep(page, "confirm");
+  await expect(proposals).toHaveCount(0);
+  await expect(confirm).toHaveCount(1);
+  await expect(tour(page).locator(confirm)).toBeVisible();
+
+  await button(page, t.exit).click();
+  await expect(tour(page)).toHaveCount(0);
+  await expect(proposals.locator(confirm)).toBeVisible();
+});
+
 for (const name of ["alina", "denis"] as const) {
   test(`${name}: кнопки нет, адрес шага экскурсию не открывает`, async ({ page }) => {
     await loginAs(page, name, "/dashboard?tour=conversion");
     await expect(userMenu(page, name)).toBeVisible();
-    await expect(page.getByText(messages.Team.workload)).toBeVisible();
+    await expect(page.getByText(messages.Dashboard.conversion)).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("button", { name: t.start })).toHaveCount(0);
     await expect(tour(page)).toHaveCount(0);

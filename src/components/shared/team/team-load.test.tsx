@@ -48,8 +48,8 @@ it("уровень виден иконкой и текстом, без норм�
   expect(screen.getAllByRole("meter")).toHaveLength(3);
 });
 
-it("в таблице те же числа; скрытая таблица не ловит фокус", () => {
-  render(<TeamLoadTable load={LOAD} screenReaderOnly />);
+it("в таблице те же числа; область прокрутки доступна с клавиатуры", () => {
+  render(<TeamLoadTable load={LOAD} />);
   const rows = screen.getAllByRole("row").slice(1);
   const cells = rows.map((row) =>
     within(row)
@@ -62,5 +62,6 @@ it("в таблице те же числа; скрытая таблица не �
     ["0 ч", "30 ч", "0 %", "Нормально"],
     ["5 ч", "0 ч", "—", "Норма не задана"],
   ]);
-  expect(document.querySelector("[tabindex], a, button")).toBeNull();
+  const region = screen.getByRole("region", { name: "Таблица загрузки, листается вбок" });
+  expect(region.tabIndex).toBe(0);
 });

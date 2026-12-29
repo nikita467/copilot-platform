@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { describeProposalStatus, ProposalCard } from "@/components/shared/assistant/proposal-card";
 import messages from "@/messages/ru.json";
 import type { ProposalView } from "@/modules/proposals/types";
+import { hiddenDuringTourBlock } from "@/modules/tour/steps";
 
 const t = messages.Team;
 
@@ -29,6 +30,7 @@ export function TeamProposals({ proposals }: { proposals: ProposalView[] }) {
       ref={sectionRef}
       tabIndex={-1}
       aria-labelledby="team-proposals"
+      {...hiddenDuringTourBlock("workload")}
       className="flex flex-col gap-3 rounded-sm text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring"
     >
       <h2 id="team-proposals" className="text-base font-semibold">

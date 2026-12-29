@@ -41,6 +41,9 @@ export const STEP_BLOCKS: Record<TourStep, TourBlock> = {
 /** Метка на блоке страницы: `<section {...tourBlock("journal")}>`. */
 export const tourBlock = (block: TourBlock) => ({ "data-tour": block });
 
+/** Метка на том, что надо скрыть, пока экскурсия обводит `block`. Прячет CSS в globals.css. */
+export const hiddenDuringTourBlock = (block: TourBlock) => ({ "data-tour-hidden": block });
+
 /** Демо-записи, которые показывает экскурсия. null — запись удалили: шаг откроет список. */
 export type TourTargets = { taskId: string | null; roomId: string | null };
 
@@ -55,9 +58,10 @@ export function parseTourStep(raw: string | null): TourStep | null {
 function getStepPath(step: TourStep, { taskId, roomId }: TourTargets): string {
   switch (step) {
     case "conversion":
+      return "/dashboard";
     case "suggest":
     case "confirm":
-      return "/dashboard";
+      return "/team";
     case "board":
       return "/tasks?view=board";
     case "journal":
