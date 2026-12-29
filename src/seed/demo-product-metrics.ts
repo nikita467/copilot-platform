@@ -8,6 +8,9 @@ import { METRIC_PRODUCTS, type MetricProduct } from "@/modules/metrics/types";
  * один и тот же момент запуска всегда даёт одни и те же строки.
  */
 
+/** Размах колебаний: быстрых, по дням, и медленных, по неделям. */
+type Swing = { daily: number; weekly: number };
+
 type ProductProfile = {
   /** Открытий экрана в обычный день сейчас. */
   opened: number;
@@ -20,6 +23,8 @@ type ProductProfile = {
   averageAmount: number;
   /** Доля успешных операций, попавших в свою метрику продукта. */
   ownMetricShare: number;
+  /** На сколько своя метрика колеблется в обе стороны: по дням и по неделям. */
+  ownMetricSwing: Swing;
   openingsPerPerson: number;
 };
 
@@ -33,6 +38,7 @@ const PROFILES: Record<MetricProduct, ProductProfile> = {
     failedShare: 0.04,
     averageAmount: 1850,
     ownMetricShare: 0.012,
+    ownMetricSwing: { daily: 0.0005, weekly: 0.0012 },
     openingsPerPerson: 8,
   },
   transfers: {
@@ -43,12 +49,34 @@ const PROFILES: Record<MetricProduct, ProductProfile> = {
     failedShare: 0.03,
     averageAmount: 4300,
     ownMetricShare: 0.94,
+    ownMetricSwing: { daily: 0.005, weekly: 0.007 },
     openingsPerPerson: 5,
   },
 };
 
 /** Небольшие отклонения от обычного дня, чтобы линия не была ровной. В сумме ноль. */
 const WAVE = [0, 1, -1, 0.5, -0.5, 1, -1];
+
+/**
+ * Медленные отклонения, по одному на неделю. Быстрые за семь дней гасят друг друга, и без медленных
+ * все недели были бы одинаковыми. Девять недель не делят месяц и квартал нацело. В сумме ноль.
+ */
+const SLOW_WAVE = [0.5, 1, 0.3, -0.4, -1, -0.6, 0.2, 0.7, -0.7];
+
+const FAILED_SWING: Swing = { daily: 0.002, weekly: 0.003 };
+const AMOUNT_SWING: Swing = { daily: 0.02, weekly: 0.015 };
+
+/** Сдвиги по кругу, чтобы метрики не росли и не падали все разом. */
+const SHIFTS = { failed: 0, amount: 4, own: 2 } as const;
+const PRODUCT_SHIFTS: Record<MetricProduct, number> = { payments: 0, transfers: 3 };
+
+/** Отклонение метрики в этот день: быстрое колебание плюс медленное. */
+function getDeviation(swing: Swing, daysAgo: number, weeksAgo: number, shift: number): number {
+  return (
+    swing.daily * WAVE[(daysAgo + shift) % WAVE.length] +
+    swing.weekly * SLOW_WAVE[(weeksAgo + shift) % SLOW_WAVE.length]
+  );
+}
 
 const FULL_MONTHS = 24;
 /** Больше, чем дней в 25 месяцах: id прошлого запуска удаляются, даже если тогда дней было больше. */
@@ -108,24 +136,28 @@ function buildDay(
 ): NewProductDailyStats {
   const profile = PROFILES[product];
   const weekStart = getWeekStart(day);
-  const full = buildWeek(profile, daysBetween(weekStart, getWeekStart(today)) / 7)[
-    daysBetween(weekStart, day)
-  ];
+  const weeksAgo = daysBetween(weekStart, getWeekStart(today)) / 7;
+  const full = buildWeek(profile, weeksAgo)[daysBetween(weekStart, day)];
   // Сегодняшний день ещё идёт: в нём только доля обычных цифр.
   const share = day === today ? todayShare : 1;
   const openedCount = Math.round(full.opened * share);
   const succeededCount = Math.round(full.succeeded * share);
   const daysAgo = daysBetween(day, today);
-  const wave = WAVE[daysAgo % WAVE.length];
-  const own = Math.round(succeededCount * profile.ownMetricShare);
+  const deviation = (swing: Swing, metric: keyof typeof SHIFTS) =>
+    getDeviation(swing, daysAgo, weeksAgo, SHIFTS[metric] + PRODUCT_SHIFTS[product]);
+  const failedShare = profile.failedShare + deviation(FAILED_SWING, "failed");
+  const averageAmount = profile.averageAmount * (1 + deviation(AMOUNT_SWING, "amount"));
+  const own = Math.round(
+    succeededCount * (profile.ownMetricShare + deviation(profile.ownMetricSwing, "own")),
+  );
   return {
     id: toId(DAY_ID_PREFIX[product], daysAgo),
     product,
     day,
     openedCount,
-    submittedCount: Math.round(succeededCount / (1 - profile.failedShare - wave * 0.002)),
+    submittedCount: Math.round(succeededCount / (1 - failedShare)),
     succeededCount,
-    amountRub: Math.round(succeededCount * profile.averageAmount * (1 + wave * 0.02)),
+    amountRub: Math.round(succeededCount * averageAmount),
     refundedCount: product === "payments" ? own : null,
     fastCreditedCount: product === "transfers" ? own : null,
   };
