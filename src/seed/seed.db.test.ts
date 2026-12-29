@@ -13,6 +13,7 @@ import { tasks } from "@/modules/tasks/schema";
 import { teamMembers } from "@/modules/team/schema";
 import { DEMO_TASKS, DEMO_TEAM, MEMBER_IDS } from "@/seed/demo-data";
 import { KNOWLEDGE_IDS } from "@/seed/demo-knowledge";
+import { buildProductMetricRows } from "@/seed/demo-product-metrics";
 import { buildEventRows, buildTaskRows } from "@/seed/seed";
 import { seedDemoDataForTests } from "@/seed/test-seed";
 
@@ -87,7 +88,7 @@ describe("seedDemoData с настоящей базой", () => {
       notifications: 3,
       proposals: 1,
       agents: 3,
-      metrics: 4,
+      metricDays: buildProductMetricRows(NOW).days.length,
       aiServices: 4,
       knowledgeEntries: 9,
       knowledgeLinks: 17,
@@ -163,7 +164,7 @@ describe("seedDemoData с настоящей базой", () => {
       notifications: 3,
       proposals: 1,
       agents: 3,
-      metrics: 4,
+      metricDays: buildProductMetricRows(NOW).days.length,
       aiServices: 4,
       knowledgeEntries: 9,
       knowledgeLinks: 17,

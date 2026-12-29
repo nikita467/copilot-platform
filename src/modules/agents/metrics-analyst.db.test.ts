@@ -1,13 +1,14 @@
-import { and, eq, like } from "drizzle-orm";
+import { and, between, eq, gte, like, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { shiftIsoDate } from "@/lib/date";
 import { closeDb, getDb } from "@/lib/db/client";
 import { loadLocalEnv } from "@/lib/db/load-env";
 import { runMetricsCheck } from "@/modules/agents/metrics-analyst";
 import { getAgentCard, setAgentStatus } from "@/modules/agents/service";
 import type { Actor } from "@/modules/auth/permissions";
 import { auditLog } from "@/modules/audit/schema";
-import { metricValues } from "@/modules/metrics/schema";
+import { productDailyStats } from "@/modules/metrics/schema";
 import { notifications } from "@/modules/notifications/schema";
 import { markAllNotificationsRead } from "@/modules/notifications/service";
 import * as proposalsRepository from "@/modules/proposals/repository";
@@ -23,7 +24,9 @@ import { seedDemoDataForTests } from "@/seed/test-seed";
 loadLocalEnv();
 
 const NOW = new Date(2026, 11, 15, 12);
+const LAST_WEEK = "2026-12-07";
 const NEXT_WEEK = "2026-12-14";
+const WEEK_LATER = new Date(2026, 11, 22, 12);
 const BUG = demoTaskId(6);
 
 const OWNER: Actor = { memberId: MEMBER_IDS.nikita, role: "owner" };
@@ -40,7 +43,7 @@ const priorityProposals = () =>
 
 async function reset() {
   const db = getDb();
-  await db.delete(metricValues).where(eq(metricValues.weekStart, NEXT_WEEK));
+  await db.delete(productDailyStats).where(gte(productDailyStats.day, NEXT_WEEK));
   await db
     .delete(auditLog)
     .where(and(eq(auditLog.agentId, AGENT_IDS.analyst), eq(auditLog.entityId, BUG)));
@@ -108,17 +111,35 @@ describe("проверка метрик", () => {
 
   it("новое падение на следующей неделе — новое уведомление", async () => {
     await check();
+    await getDb().delete(productDailyStats).where(gte(productDailyStats.day, NEXT_WEEK));
     await getDb()
-      .insert(metricValues)
-      .values({ metric: "payment_conversion", value: 40, weekStart: NEXT_WEEK });
-    expect(await check()).toMatchObject({ isNew: true, drop: { from: 51, to: 40 } });
+      .insert(productDailyStats)
+      .values(
+        Array.from({ length: 7 }, (_, index) => ({
+          product: "payments" as const,
+          day: shiftIsoDate(NEXT_WEEK, index),
+          openedCount: 100,
+          submittedCount: 42,
+          succeededCount: 40,
+          amountRub: 40_000,
+          refundedCount: 0,
+        })),
+      );
+    expect(await runMetricsCheck(WEEK_LATER, OWNER)).toMatchObject({
+      isNew: true,
+      drop: { from: 51, to: 40 },
+    });
     expect(await dropNotifications()).toHaveLength(2);
     // Предложение то же и ещё ждёт решения: второе по той же задаче не нужно.
     expect(await priorityProposals()).toHaveLength(1);
   });
 
   it("ровно 5 п. п. — ничего не создаёт", async () => {
-    await getDb().update(metricValues).set({ value: 57 }).where(eq(metricValues.value, 51));
+    const { openedCount, day, product } = productDailyStats;
+    await getDb()
+      .update(productDailyStats)
+      .set({ succeededCount: sql`${openedCount} * 57 / 100`, submittedCount: openedCount })
+      .where(and(eq(product, "payments"), between(day, LAST_WEEK, shiftIsoDate(LAST_WEEK, 6))));
     expect(await check()).toEqual({ outcome: "no_drop" });
     expect(await dropNotifications()).toHaveLength(0);
     expect(await priorityProposals()).toHaveLength(0);

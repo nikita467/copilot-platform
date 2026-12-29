@@ -106,6 +106,20 @@
       "when": 1798131555439,
       "tag": "0014_report_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798569448116,
+      "tag": "0015_product_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798569450499,
+      "tag": "0016_drop_metric_values",
+      "breakpoints": true
     }
   ]
 }

@@ -56,7 +56,7 @@ function setup(
         const percent = getLoadPercent(busyHours, weeklyCapacityHours);
         return { id, fullName, busyHours, capacityHours: weeklyCapacityHours, percent };
       }),
-    getMetricTrend: async () =>
+    getConversionTrend: async () =>
       buildTrend(
         conversion
           .map((value, index) => ({

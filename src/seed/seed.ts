@@ -9,8 +9,12 @@ import { DEMO_TASKS, DEMO_TEAM, type DemoTask } from "@/seed/demo-data";
 import { DEMO_EVENTS, type DemoAuditEvent } from "@/seed/demo-events";
 import { buildHistoryRows } from "@/seed/demo-history";
 import { DEMO_KNOWLEDGE_ENTRIES, DEMO_KNOWLEDGE_LINKS } from "@/seed/demo-knowledge";
-import { buildMetricRows } from "@/seed/demo-metrics";
 import { DEMO_NOTIFICATIONS } from "@/seed/demo-notifications";
+import {
+  buildProductMetricRows,
+  DEMO_METRIC_DAY_IDS,
+  DEMO_METRIC_MONTH_IDS,
+} from "@/seed/demo-product-metrics";
 import { DEMO_PROPOSALS } from "@/seed/demo-proposals";
 import { buildRoomRows, ROOM_IDS } from "@/seed/demo-rooms";
 import { DEMO_USERS } from "@/seed/demo-users";
@@ -18,8 +22,8 @@ import {
   deleteDemoRows,
   insertAuditEvents,
   insertKnowledge,
-  insertMetricValues,
   insertNotifications,
+  insertProductMetrics,
   insertProposals,
   insertRooms,
   insertTasks,
@@ -42,7 +46,8 @@ export type SeedResult = {
   notifications: number;
   proposals: number;
   agents: number;
-  metrics: number;
+  /** Дней с метриками, по всем продуктам вместе. */
+  metricDays: number;
   aiServices: number;
   knowledgeEntries: number;
   knowledgeLinks: number;
@@ -144,7 +149,7 @@ export async function seedDemoData(
   const memberRows = buildMemberRows();
   const history = buildHistoryRows(now);
   const taskRows = [...buildTaskRows(toLocalIsoDate(now)), ...history.tasks];
-  const metricRows = buildMetricRows(toLocalIsoDate(now));
+  const metricRows = buildProductMetricRows(now);
   const eventRows = [
     ...buildEventRows(now, [...DEMO_EVENTS, ...DEMO_SERVICE_RUNS]),
     ...history.events,
@@ -157,7 +162,8 @@ export async function seedDemoData(
       eventIds: [...DEMO_EVENTS, ...DEMO_SERVICE_RUNS, ...history.events].map(({ id }) => id),
       proposalIds: DEMO_PROPOSALS.map((proposal) => proposal.id),
       agentIds: DEMO_AGENTS.map((agent) => agent.id),
-      metricIds: metricRows.map((row) => row.id),
+      metricDayIds: DEMO_METRIC_DAY_IDS,
+      metricMonthIds: DEMO_METRIC_MONTH_IDS,
       knowledgeEntryIds: DEMO_KNOWLEDGE_ENTRIES.map((entry) => entry.id),
       taskIds: [...DEMO_TASKS, ...history.tasks].map(({ id }) => id),
       notificationIds: DEMO_NOTIFICATIONS.map((notification) => notification.id),
@@ -169,7 +175,7 @@ export async function seedDemoData(
     await upsertAiServices(tx, DEMO_AI_SERVICES);
     await insertTasks(tx, taskRows);
     await insertAuditEvents(tx, eventRows);
-    await insertMetricValues(tx, metricRows);
+    await insertProductMetrics(tx, metricRows.days, metricRows.audience);
     await insertProposals(tx, DEMO_PROPOSALS);
     await insertNotifications(tx, notificationRows);
     await insertKnowledge(
@@ -188,7 +194,7 @@ export async function seedDemoData(
     notifications: notificationRows.length,
     proposals: DEMO_PROPOSALS.length,
     agents: DEMO_AGENTS.length,
-    metrics: metricRows.length,
+    metricDays: metricRows.days.length,
     aiServices: DEMO_AI_SERVICES.length,
     knowledgeEntries: DEMO_KNOWLEDGE_ENTRIES.length,
     knowledgeLinks: DEMO_KNOWLEDGE_LINKS.length,

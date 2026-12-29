@@ -1,7 +1,7 @@
 import { createDemoAssistant } from "@/modules/assistant/demo-assistant";
 import type { AssistantAnswer, AssistantScenario } from "@/modules/assistant/types";
 import { listAuditEventsSince } from "@/modules/audit/service";
-import { getMetricTrend } from "@/modules/metrics/service";
+import { getConversionTrend } from "@/modules/metrics/service";
 import { getBacklog, getTaskList } from "@/modules/tasks/service";
 import { getTeamLoad } from "@/modules/team/service";
 
@@ -28,7 +28,7 @@ export type AssistantReaders = {
   getBacklog: typeof getBacklog;
   getTeamLoad: typeof getTeamLoad;
   listAuditEventsSince: typeof listAuditEventsSince;
-  getMetricTrend: typeof getMetricTrend;
+  getConversionTrend: typeof getConversionTrend;
 };
 
 /** Какой ассистент отвечает сейчас. Claude подключим здесь. */
@@ -38,6 +38,6 @@ export function getAssistant(): Assistant {
     getBacklog,
     getTeamLoad,
     listAuditEventsSince,
-    getMetricTrend,
+    getConversionTrend,
   });
 }

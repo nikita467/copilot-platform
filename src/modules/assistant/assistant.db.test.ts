@@ -6,7 +6,7 @@ import { loadLocalEnv } from "@/lib/db/load-env";
 import { getAssistant } from "@/modules/assistant/service";
 import { ASSISTANT_SCENARIOS } from "@/modules/assistant/types";
 import { auditLog } from "@/modules/audit/schema";
-import { metricValues } from "@/modules/metrics/schema";
+import { productDailyStats, productMonthlyAudience } from "@/modules/metrics/schema";
 import { notifications } from "@/modules/notifications/schema";
 import { assistantProposals } from "@/modules/proposals/schema";
 import { tasks } from "@/modules/tasks/schema";
@@ -27,7 +27,11 @@ async function snapshot() {
   const db = getDb();
   return {
     auditLog: await db.select().from(auditLog).orderBy(asc(auditLog.id)),
-    metrics: await db.select().from(metricValues).orderBy(asc(metricValues.id)),
+    metricDays: await db.select().from(productDailyStats).orderBy(asc(productDailyStats.id)),
+    metricAudience: await db
+      .select()
+      .from(productMonthlyAudience)
+      .orderBy(asc(productMonthlyAudience.id)),
     notifications: await db.select().from(notifications).orderBy(asc(notifications.id)),
     proposals: await db.select().from(assistantProposals).orderBy(asc(assistantProposals.id)),
     tasks: await db.select().from(tasks).orderBy(asc(tasks.id)),

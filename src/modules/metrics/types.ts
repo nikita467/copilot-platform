@@ -1,9 +1,12 @@
 /**
- * Метрики продукта. Из этого списка строится enum metric_name в schema.ts.
+ * Метрики продуктов. Из этого списка строится enum metric_product в schema.ts.
  * Файл нарочно без импортов базы: его используют чистые функции и компоненты.
  */
-export const METRICS = ["payment_conversion"] as const;
-export type MetricName = (typeof METRICS)[number];
+export const METRIC_PRODUCTS = ["payments", "transfers"] as const;
+export type MetricProduct = (typeof METRIC_PRODUCTS)[number];
+
+/** Начало и конец воронки за день (YYYY-MM-DD): открыли экран и успешно завершили. */
+export type DailyConversion = { day: string; opened: number; succeeded: number };
 
 /** Значение за неделю: проценты и понедельник недели (YYYY-MM-DD). */
 export type MetricPoint = { value: number; weekStart: string };
