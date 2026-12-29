@@ -1,10 +1,10 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { buttonVariants } from "@/components/ui/button";
 import messages from "@/messages/ru.json";
 import { DISPLAY_STATUSES, getTaskStatusLabel } from "@/modules/tasks/task-status";
 import type { TaskListSort, TaskListStatusFilter } from "@/modules/tasks/types";
+
+import { OptionLink } from "./option-link";
 
 const t = messages.TasksPage;
 
@@ -14,8 +14,8 @@ type TaskListToolbarProps<Q> = {
   query: TaskListQuery<Q>;
   /** Строит адрес списка — передаёт страница, чтобы компонент не знал про маршруты. */
   buildHref: (query: TaskListQuery<Q>) => string;
-  /** На доске фильтра по статусу нет: колонки и есть статусы. */
-  showStatusFilter?: boolean;
+  /** Фильтр вместо статусов. На доске это исполнители: колонки и есть статусы. */
+  filter?: ReactNode;
 };
 
 const STATUS_OPTIONS: { value: TaskListStatusFilter; label: string }[] = [
@@ -28,40 +28,11 @@ const SORT_OPTIONS: { value: TaskListSort; label: string }[] = [
   { value: "rice", label: t.sortRice },
 ];
 
-/**
- * Ссылка-«чип». Обычная ссылка: Tab и Enter работают сами, адрес можно сохранить.
- * Выбранный вариант помечен aria-current — скринридер скажет «текущий».
- */
-function OptionLink({
-  href,
-  active,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "true" : undefined}
-      scroll={false}
-      className={buttonVariants({ variant: active ? "secondary" : "outline", size: "sm" })}
-    >
-      {children}
-    </Link>
-  );
-}
-
-/** Фильтр по статусу и выбор порядка списка задач. */
-export function TaskListToolbar<Q>({
-  query,
-  buildHref,
-  showStatusFilter = true,
-}: TaskListToolbarProps<Q>) {
+/** Фильтр (по умолчанию — по статусу) и выбор порядка задач. */
+export function TaskListToolbar<Q>({ query, buildHref, filter }: TaskListToolbarProps<Q>) {
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      {showStatusFilter && (
+      {filter ?? (
         <nav aria-label={t.filterLabel}>
           <ul className="flex flex-wrap gap-2">
             {STATUS_OPTIONS.map(({ value, label }) => (

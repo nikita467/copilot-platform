@@ -62,9 +62,7 @@ export function BoardColumnView({ column, renderCard, ref, highlighted }: BoardC
         </span>
       </h2>
       {column.items.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-          {t.emptyColumn}
-        </p>
+        <p className="rounded-lg border border-dashed p-4 text-center text-sm">{t.emptyColumn}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {column.items.map((task) => (

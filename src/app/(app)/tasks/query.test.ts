@@ -80,14 +80,17 @@ describe("buildTaskListHref", () => {
     );
   });
 
-  it("список задач человека: исполнитель сохраняется вместе с фильтром и порядком", () => {
+  it("исполнитель сохраняется в списке и на доске, в бэклоге его нет", () => {
     const id = "a0000000-0000-4000-8000-000000000001";
     expect(buildAssigneeTasksHref(id)).toBe(`/tasks?assignee=${id}`);
     expect(buildTaskListHref({ view: "list", status: "done", sort: "rice", assignee: id })).toBe(
       `/tasks?status=done&sort=rice&assignee=${id}`,
     );
     expect(buildTaskListHref({ view: "board", status: "all", sort: "due", assignee: id })).toBe(
-      "/tasks?view=board",
+      `/tasks?view=board&assignee=${id}`,
+    );
+    expect(buildTaskListHref({ view: "backlog", status: "all", sort: "due", assignee: id })).toBe(
+      "/tasks?view=backlog",
     );
   });
 

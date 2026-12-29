@@ -64,15 +64,18 @@ export async function getTaskList({
 
 /**
  * Доска задач: четыре колонки по статусу в базе, внутри — в выбранном порядке.
+ * total — сколько задач всего, без фильтра по исполнителю.
  * Читают все роли, как и список.
  */
 export async function getTaskBoard({
   sort,
   today,
+  assigneeId = null,
 }: Omit<GetTaskListInput, "status">): Promise<TaskBoard> {
   const rows = await listTasksWithAssignee();
   const items = rows.map((row) => toTaskListItem(row, today));
-  return { columns: groupTasksByStatus(sortTasks(items, sort)), total: items.length };
+  const filtered = filterTasksByAssignee(items, assigneeId);
+  return { columns: groupTasksByStatus(sortTasks(filtered, sort)), total: items.length };
 }
 
 /**

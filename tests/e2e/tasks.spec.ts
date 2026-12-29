@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import messages from "@/messages/ru.json";
 import type { TaskStatus } from "@/modules/tasks/task-status";
+import { MEMBER_IDS } from "@/seed/demo-data";
 
 import { loginAs } from "./support/login";
 import { uniqueName } from "./support/unique-name";
@@ -14,11 +15,12 @@ const BOARD = "/tasks?view=board";
 test.use({ viewport: { width: 1600, height: 1600 } });
 
 /** Создаёт задачу «К выполнению» через форму и открывает доску. */
-async function createTask(page: Page, title: string): Promise<void> {
+async function createTask(page: Page, title: string, assigneeId?: string): Promise<void> {
   await loginAs(page, "alina", "/tasks");
   await page.getByRole("button", { name: form.openButton }).click();
   const dialog = page.getByRole("dialog", { name: form.title });
   await dialog.getByLabel(form.fields.title).fill(title);
+  if (assigneeId) await dialog.getByLabel(form.fields.assigneeId).selectOption(assigneeId);
   await dialog.getByRole("button", { name: form.submit }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("link", { name: title })).toBeVisible();
@@ -110,6 +112,42 @@ test("с клавиатуры: статус меняется через меню
 
   await expect(menuButton).toBeFocused();
   await expectMoved(page, title, "done");
+});
+
+const assigneeFilter = (page: Page) =>
+  page.getByRole("navigation", { name: messages.TasksPage.assigneeFilterLabel });
+
+test("фильтр по исполнителю держится после переноса карточки и в списке", async ({ page }) => {
+  const title = uniqueName("Задача Марии");
+  await createTask(page, title, MEMBER_IDS.maria);
+  const others = page.getByRole("article").filter({ hasText: "Push-уведомления" });
+  await expect(others).toBeVisible();
+
+  const maria = assigneeFilter(page).getByRole("link", { name: "Мария" });
+  await maria.focus();
+  await page.keyboard.press("Enter");
+  await expect(maria).toHaveAttribute("aria-current", "true");
+  await expect(maria).toBeFocused();
+  await expect(others).toHaveCount(0);
+
+  await page.getByRole("button", { name: t.statusMenu.replace("{title}", title) }).click();
+  await page.getByRole("menuitemradio", { name: messages.TaskStatus.review }).click();
+  await expectMoved(page, title, "review");
+  await expect(maria).toHaveAttribute("aria-current", "true");
+  await expect(others).toHaveCount(0);
+
+  await page.getByRole("link", { name: messages.TasksPage.viewList, exact: true }).click();
+  await expect(page).toHaveURL(`/tasks?assignee=${MEMBER_IDS.maria}`);
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+});
+
+test("наблюдатель тоже может отфильтровать доску", async ({ page }) => {
+  await loginAs(page, "denis", BOARD);
+  await assigneeFilter(page).getByRole("link", { name: "Денис" }).click();
+  await expect(page).toHaveURL(`${BOARD}&assignee=${MEMBER_IDS.denis}`);
+  const cards = page.getByRole("article");
+  await expect(cards.filter({ hasText: "Регресс-тестирование платежей" })).toBeVisible();
+  await expect(cards.filter({ hasText: "Push-уведомления" })).toHaveCount(0);
 });
 
 test("вбок листается сама доска и таблица, а не вся страница", async ({ page }) => {

@@ -47,15 +47,19 @@ async function findAssignee(id: string): Promise<AssigneeOption | null> {
   return options.find((option) => option.id === id) ?? null;
 }
 
+/** Доска и участники для фильтра. Неизвестный исполнитель в адресе — задачи всех, как в списке. */
 export async function loadTaskBoard(
   searchParams: RawSearchParams,
-): Promise<TaskBoard & { query: TaskListQuery; today: string }> {
+): Promise<TaskBoard & { query: TaskListQuery; assignees: AssigneeOption[]; today: string }> {
   await getCurrentUser();
-  const query = parseTaskListQuery(searchParams);
+  const parsed = parseTaskListQuery(searchParams);
   const today = await getToday();
-  const board = await getTaskBoard({ sort: query.sort, today });
+  const assignees = await getAssigneeOptions();
+  const known = assignees.some(({ id }) => id === parsed.assignee);
+  const query = { ...parsed, assignee: known ? parsed.assignee : null };
+  const board = await getTaskBoard({ sort: query.sort, today, assigneeId: query.assignee });
   // today нужен доске: перенесённой карточке «Просрочено» считается от той же даты, что и на сервере.
-  return { ...board, query, today };
+  return { ...board, query, assignees, today };
 }
 
 /** Строка бэклога и стартовые значения её формы редактирования. */

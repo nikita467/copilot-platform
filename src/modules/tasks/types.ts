@@ -39,7 +39,7 @@ export type TaskBoardColumn = {
 export type TaskBoard = {
   /** Всегда четыре колонки в порядке движения по доске, даже пустые. */
   columns: TaskBoardColumn[];
-  /** Сколько задач всего. */
+  /** Сколько задач всего, без фильтра. */
   total: number;
 };
 
