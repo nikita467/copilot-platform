@@ -45,3 +45,16 @@ it("падение в процентах — с настоящим минусо�
   render(<StatCard label="Операции" value={100} change={-5.1} />);
   expect(visible("−5,1 %").closest("p")?.className).toContain("text-destructive");
 });
+
+it.each([
+  ["percent", -0.9, "−0,9 п.п.", "text-muted-foreground"],
+  ["percent", -1, "−1 п.п.", "text-destructive"],
+  ["number", 1.9, "+1,9 %", "text-muted-foreground"],
+  ["number", 2, "+2 %", "text-success"],
+] as const)("заметность, %s %s: цвет %s — %s", (unit, change, text, color) => {
+  render(<StatCard label="Метрика" value={51} unit={unit} change={change} />);
+  const line = visible(text).closest("p");
+  expect(line?.className).toContain(color);
+  // Стрелка остаётся: изменение есть, просто оно небольшое.
+  expect(line?.querySelector("svg.lucide-minus")).toBeNull();
+});

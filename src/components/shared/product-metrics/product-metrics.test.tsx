@@ -17,7 +17,8 @@ const payments = (patch: Partial<Product> = {}): Product => ({
   days: 7,
   metrics: [
     { key: "conversion", value: 51, change: -9.6 },
-    { key: "failed", value: 4.1, change: 0.4 },
+    { key: "failed", value: 5.3, change: 1.2 },
+    { key: "refunded", value: 1.3, change: 0.4 },
     { key: "amount", value: 81_400_000, change: 3 },
     { key: "averageAmount", value: 1850.4, change: -2 },
   ],
@@ -50,9 +51,10 @@ it("показывает числа, изменения и за какие дн�
   expect(screen.getByText(t.perPersonHint)).toBeTruthy();
 });
 
-it("рост отказов — плохо, а средняя сумма без оценки", () => {
+it("рост отказов — плохо; небольшое изменение и средняя сумма — без оценки", () => {
   render(<ProductMetrics report={report()} />);
   expect(lineClass(t.metrics.failed)).toContain("text-destructive");
+  expect(lineClass(t.metrics.refunded)).toContain("text-muted-foreground");
   expect(lineClass(t.metrics.amount)).toContain("text-success");
   expect(lineClass(t.metrics.averageAmount)).toContain("text-muted-foreground");
 });
@@ -107,5 +109,12 @@ it("переключатель: шесть ссылок, выбранная по
   expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(
     Object.values(t.periods),
   );
+  // Период — столько-то дней подряд, а не календарная неделя или месяц.
+  expect(t.periods).toMatchObject({
+    week: "Неделя (7 дней)",
+    month: "Месяц (30 дней)",
+    quarter: "Квартал (90 дней)",
+    year: "Год (365 дней)",
+  });
   expect(nav.getByRole("link", { current: true }).getAttribute("href")).toBe("/x?period=month");
 });

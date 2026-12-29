@@ -24,6 +24,12 @@ const percentFormat = new Intl.NumberFormat("ru-RU", {
 /** number — число и изменение в процентах; percent — проценты и изменение в процентных пунктах. */
 export type StatUnit = "number" | "percent";
 
+/**
+ * С какого изменения показывать красный и зелёный (ADR 0019). 2% сопоставимы с одним процентным
+ * пунктом: при конверсии около 60% это почти одно и то же.
+ */
+const MIN_NOTABLE: Record<StatUnit, number> = { percent: 1, number: 2 };
+
 const DIRECTION_ICON = { up: ArrowUpIcon, down: ArrowDownIcon, flat: MinusIcon };
 
 const TONE_CLASS: Record<ChangeTone, string> = {
@@ -58,7 +64,7 @@ type ChangeLineProps = { change: number; unit: StatUnit; goodDirection: GoodDire
 
 /** Изменение к прошлому периоду: стрелка, число и полная фраза для скринридера. */
 export function ChangeLine({ change, unit, goodDirection }: ChangeLineProps) {
-  const { direction, tone } = describeChange(change, goodDirection);
+  const { direction, tone } = describeChange(change, goodDirection, MIN_NOTABLE[unit]);
   const Icon = DIRECTION_ICON[direction];
   return (
     <p className={cn("flex items-center gap-1 text-sm font-medium", TONE_CLASS[tone])}>

@@ -17,6 +17,12 @@ describe("describeChange", () => {
     expect(describeChange(3, "none")).toEqual({ direction: "up", tone: "neutral" });
   });
 
+  it("меньше порога — без оценки, ровно порог — уже с оценкой", () => {
+    expect(describeChange(-0.9, "up", 1)).toEqual({ direction: "down", tone: "neutral" });
+    expect(describeChange(-1, "up", 1)).toEqual({ direction: "down", tone: "bad" });
+    expect(describeChange(1, "up", 1)).toEqual({ direction: "up", tone: "good" });
+  });
+
   it("ноль — без изменений и без оценки", () => {
     expect(describeChange(0)).toEqual({ direction: "flat", tone: "neutral" });
     expect(describeChange(0, "down")).toEqual({ direction: "flat", tone: "neutral" });
