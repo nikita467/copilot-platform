@@ -25,12 +25,12 @@ export function createDemoAssistant(readers: AssistantReaders): Assistant {
         case "priorities":
           return answerPriorities(await readers.getBacklog());
         case "conversion_drop": {
-          const [trend, tasks, backlog] = await Promise.all([
-            readers.getConversionTrend("payments", today),
+          const [checks, tasks, backlog] = await Promise.all([
+            readers.getMetricChecks(today),
             loadTasks(today),
             readers.getBacklog(),
           ]);
-          return answerConversionDrop({ trend, tasks, backlog, today });
+          return answerConversionDrop({ checks, tasks, backlog, today });
         }
         case "weekly_report": {
           const [tasks, load, events] = await Promise.all([

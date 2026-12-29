@@ -1,11 +1,10 @@
 import { daysBetween } from "@/lib/date";
 import { fillTemplate } from "@/lib/fill-template";
-import { formatNumber, formatRice } from "@/lib/format";
+import { formatDueDate, formatNumber, formatRice } from "@/lib/format";
 import { countLabel } from "@/lib/plural";
 import messages from "@/messages/ru.json";
 import type { AnswerItem, AssistantAnswer, AssistantSuggestion } from "@/modules/assistant/types";
-import { detectDrop } from "@/modules/metrics/detect-drop";
-import type { MetricTrend } from "@/modules/metrics/types";
+import type { MetricCheck } from "@/modules/metrics/types";
 import { calculateRiceScore } from "@/modules/tasks/rice";
 import { RICE_IMPACT_VALUES } from "@/modules/tasks/task-limits";
 import type { BacklogItem, TaskListItem } from "@/modules/tasks/types";
@@ -92,7 +91,8 @@ function toItem({ text, task, state }: Hypothesis): AnswerItem {
 }
 
 type ConversionData = {
-  trend: MetricTrend | null;
+  /** Проверки всех метрик; здесь нужна только конверсия платежей. */
+  checks: MetricCheck[];
   tasks: TaskListItem[];
   backlog: BacklogItem[];
   /** YYYY-MM-DD, от неё считается опоздание. */
@@ -104,19 +104,19 @@ type ConversionData = {
  * Той же функцией пользуется «Аналитик метрик»: так он и ассистент не разойдутся.
  */
 export function answerConversionDrop(data: ConversionData): AssistantAnswer {
-  const { trend, tasks, backlog, today } = data;
+  const { checks, tasks, backlog, today } = data;
   const base = { mode: "demo", sections: [], suggestions: [] } as const;
-  if (trend === null) return { ...base, sections: [], suggestions: [], summary: t.noData };
+  const check = checks.find(({ product, key }) => product === "payments" && key === "conversion");
+  if (!check) return { ...base, sections: [], suggestions: [], summary: t.noData };
 
-  const drop = detectDrop(trend);
-  if (drop === null) {
-    const summary =
-      trend.previous === null
-        ? fillTemplate(t.onlyOneWeek, { to: formatNumber(trend.latest.value) })
-        : fillTemplate(t.noDrop, {
-            from: formatNumber(trend.previous.value),
-            to: formatNumber(trend.latest.value),
-          });
+  const numbers = {
+    day: formatDueDate(check.day),
+    from: formatNumber(check.usual),
+    to: formatNumber(check.value),
+    points: formatNumber(Math.abs(check.change ?? 0)),
+  };
+  if (!check.isAnomaly) {
+    const summary = fillTemplate(check.usual === null ? t.littleHistory : t.noDrop, numbers);
     return { ...base, sections: [], suggestions: [], summary };
   }
 
@@ -129,11 +129,7 @@ export function answerConversionDrop(data: ConversionData): AssistantAnswer {
   };
   return {
     mode: "demo",
-    summary: fillTemplate(hypotheses.length > 0 ? t.summary : t.summaryNoTasks, {
-      from: formatNumber(drop.from),
-      to: formatNumber(drop.to),
-      points: formatNumber(drop.points),
-    }),
+    summary: fillTemplate(hypotheses.length > 0 ? t.summary : t.summaryNoTasks, numbers),
     sections: [
       ...(hypotheses.length > 0
         ? [{ title: t.list, ordered: true, items: hypotheses.map(toItem) }]

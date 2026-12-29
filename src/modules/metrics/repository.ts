@@ -3,7 +3,12 @@ import { and, between, count, desc, eq, isNull, lt, sql, sum } from "drizzle-orm
 import { getDb } from "@/lib/db/client";
 import type { DateRange } from "@/modules/metrics/period";
 import { productDailyStats, productMonthlyAudience } from "@/modules/metrics/schema";
-import type { DailyConversion, MetricProduct, PeriodTotals } from "@/modules/metrics/types";
+import type {
+  DailyConversion,
+  DailyTotals,
+  MetricProduct,
+  PeriodTotals,
+} from "@/modules/metrics/types";
 
 // Запросы к таблицам метрик — только здесь. Удалённые (deleted_at) не возвращаются.
 
@@ -65,4 +70,28 @@ export async function selectAudienceTotals({
     .from(t)
     .where(and(between(t.monthStart, from, to), isNull(t.deletedAt)))
     .groupBy(t.product);
+}
+
+/** Суммы по каждому дню отрезка и продукту. */
+export async function selectDailyTotals({ from, to }: DateRange): Promise<DailyTotals[]> {
+  const t = productDailyStats;
+  const rows = await getDb()
+    .select({
+      product: t.product,
+      day: t.day,
+      opened: t.openedCount,
+      submitted: t.submittedCount,
+      succeeded: t.succeededCount,
+      amountRub: t.amountRub,
+      refunded: t.refundedCount,
+      fastCredited: t.fastCreditedCount,
+    })
+    .from(t)
+    .where(and(between(t.day, from, to), isNull(t.deletedAt)));
+  return rows.map((row) => ({
+    ...row,
+    days: 1,
+    refunded: row.refunded ?? 0,
+    fastCredited: row.fastCredited ?? 0,
+  }));
 }

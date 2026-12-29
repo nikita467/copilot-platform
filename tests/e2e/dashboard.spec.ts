@@ -8,6 +8,7 @@ import { loginAs } from "./support/login";
 
 const t = messages.Delivery;
 const pm = messages.ProductMetrics;
+const anomaly = messages.MetricAnomaly;
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
@@ -21,6 +22,7 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
     ] as const);
     await loginAs(page, "denis", "/dashboard");
 
+    await expect(page.getByRole("region", { name: anomaly.title })).toBeVisible();
     const section = page.getByRole("region", { name: t.title });
     // Шесть недель и строка заголовков.
     await expect(section.getByRole("table").getByRole("row")).toHaveCount(7);
@@ -58,4 +60,14 @@ test("каждый период показывает оба продукта; н
       await expect(metrics.getByRole("heading", { name: product })).toBeVisible();
     }
   }
+});
+
+test("баннер об аномалии ведёт в AI-сервисы, работает с клавиатуры", async ({ page }) => {
+  await loginAs(page, "denis", "/dashboard");
+  const banner = page.getByRole("region", { name: anomaly.title });
+  // Одна аномалия: конверсия платежей.
+  await expect(banner.getByRole("listitem")).toHaveCount(1);
+  await expect(banner.getByRole("listitem")).toContainText(anomaly.metrics.conversion);
+  await banner.getByRole("link", { name: anomaly.open }).press("Enter");
+  await expect(page).toHaveURL("/ai-services");
 });

@@ -62,7 +62,7 @@ it("ответы считаются по данным из базы", async () =
   expect(overdue.sections[0].items.map((item) => item.task?.id)).toContain(demoTaskId(6));
 
   const conversion = await getAssistant().answer("conversion_drop", context);
-  expect(conversion.summary).toContain("с 62% до 51%");
+  expect(conversion.summary).toContain("51% вместо обычных");
   expect(conversion.suggestions[0]).toMatchObject({ task: { id: demoTaskId(6) }, toImpact: 2 });
 
   const overload = await getAssistant().answer("overload", context);

@@ -11,6 +11,7 @@ import { StartTourButton } from "@/components/shared/tour/start-tour-button";
 import { buttonVariants } from "@/components/ui/button";
 import messages from "@/messages/ru.json";
 
+import { AnomalySection } from "./anomaly-section";
 import { DeliverySection } from "./delivery-section";
 import { ProductMetricsSection, ProductMetricsSkeleton } from "./product-metrics-section";
 
@@ -31,6 +32,10 @@ export default function DashboardPage({ searchParams }: PageProps<"/dashboard">)
         </Link>
         <AskAssistantButton />
       </div>
+      {/* Без скелетона: обычно баннера нет, и заглушка обещала бы то, чего не будет. */}
+      <Suspense fallback={null}>
+        <AnomalySection />
+      </Suspense>
       <Suspense fallback={<ProductMetricsSkeleton />}>
         <ProductMetricsSection searchParams={searchParams} />
       </Suspense>

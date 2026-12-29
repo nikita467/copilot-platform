@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { shiftIsoDate } from "@/lib/date";
 import { createDemoAssistant } from "@/modules/assistant/demo-assistant";
 import type { AssistantReaders } from "@/modules/assistant/service";
 import {
@@ -9,7 +8,7 @@ import {
   type AssistantScenario,
 } from "@/modules/assistant/types";
 import type { AuditEvent } from "@/modules/audit/types";
-import { buildTrend } from "@/modules/metrics/detect-drop";
+import type { MetricCheck } from "@/modules/metrics/types";
 import { buildBacklog } from "@/modules/tasks/backlog";
 import type { Task } from "@/modules/tasks/schema";
 import { toTaskListItem } from "@/modules/tasks/task-list";
@@ -36,7 +35,7 @@ const nameOf = (id: string | null) =>
 function setup(
   patches: Record<number, Patch> = {},
   extraEvents: Partial<AuditEvent>[] = [],
-  conversion: number[] = [62, 51],
+  conversion: Partial<MetricCheck> | null = {},
 ) {
   const byId = new Map(Object.entries(patches).map(([n, patch]) => [demoTaskId(Number(n)), patch]));
   const rows = buildTaskRows(TODAY).map((row) => {
@@ -56,15 +55,21 @@ function setup(
         const percent = getLoadPercent(busyHours, weeklyCapacityHours);
         return { id, fullName, busyHours, capacityHours: weeklyCapacityHours, percent };
       }),
-    getConversionTrend: async () =>
-      buildTrend(
-        conversion
-          .map((value, index) => ({
-            value,
-            weekStart: shiftIsoDate("2026-12-07", (index - conversion.length + 1) * 7),
-          }))
-          .reverse(),
-      ),
+    getMetricChecks: async () =>
+      conversion === null
+        ? []
+        : [
+            {
+              product: "payments",
+              key: "conversion",
+              day: "2026-12-14",
+              value: 51,
+              usual: 62,
+              change: -11,
+              isAnomaly: true,
+              ...conversion,
+            },
+          ],
     listAuditEventsSince: async (_type, since) =>
       events.filter((event) => event.createdAt >= since),
   };
@@ -163,7 +168,9 @@ describe("«Почему упала конверсия?»", () => {
 
   it("цифры из метрик, гипотезы по задачам, просроченная — первой", async () => {
     const answer = await setup()("conversion_drop");
-    expect(answer.summary).toContain("с 62% до 51%, это минус 11 п. п.");
+    expect(answer.summary).toContain(
+      "14 дек. конверсия оплаты — 51% вместо обычных 62%, это минус 11 п. п.",
+    );
     expect(taskTitles(answer)).toEqual([
       "Баг с историей переводов",
       "Упростить экран оплаты",
@@ -175,8 +182,8 @@ describe("«Почему упала конверсия?»", () => {
   });
 
   it("другие цифры — другой ответ", async () => {
-    const answer = await setup({}, [], [70, 60.5])("conversion_drop");
-    expect(answer.summary).toContain("с 70% до 60,5%, это минус 9,5 п. п.");
+    const answer = await setup({}, [], { usual: 70, value: 60.5, change: -9.5 })("conversion_drop");
+    expect(answer.summary).toContain("60,5% вместо обычных 70%, это минус 9,5 п. п.");
   });
 
   it("предлагает поднять приоритет неначатой задачи", async () => {
@@ -214,9 +221,9 @@ describe("«Почему упала конверсия?»", () => {
   });
 
   it.each([
-    ["небольшое снижение", [62, 57], "Резкого падения нет. Конверсия оплаты — 57%"],
-    ["одна неделя", [51], "Сравнить не с чем"],
-    ["нет данных", [], "Данных о конверсии пока нет"],
+    ["в пределах обычного", { value: 60, isAnomaly: false }, "Резкого падения нет"],
+    ["мало истории", { usual: null, change: null, isAnomaly: false }, "Сравнить не с чем"],
+    ["нет данных", null, "Свежих данных о конверсии нет"],
   ])("%s — без гипотез и предложений", async (_name, conversion, summary) => {
     const answer = await setup({}, [], conversion)("conversion_drop");
     expect(answer.summary).toContain(summary);

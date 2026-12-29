@@ -6,8 +6,9 @@ import { getCurrentActor } from "@/lib/current-member";
 import { fillTemplate } from "@/lib/fill-template";
 import { logActionError } from "@/lib/log-action-error";
 import messages from "@/messages/ru.json";
-import { describeDrop, runMetricsCheck } from "@/modules/agents/metrics-analyst";
+import { runMetricsCheck } from "@/modules/agents/metrics-analyst";
 import { setAgentStatus } from "@/modules/agents/service";
+import { describeAnomaly } from "@/modules/metrics/describe-anomaly";
 
 import type { AgentStatusState } from "./agent-status-state";
 import { parseAgentId, parseAgentStatus } from "./query";
@@ -46,13 +47,16 @@ export async function runMetricsCheckAction(): Promise<AgentStatusState> {
     const result = await runMetricsCheck(new Date(), await getCurrentActor());
     if (result.outcome === "forbidden") return { message: messages.Auth.forbidden, isError: true };
     if (result.outcome === "paused") return { message: text.paused, isError: false };
-    if (result.outcome === "no_drop") return { message: text.noDrop, isError: false };
+    if (result.outcome === "no_data") return { message: text.noData, isError: false };
+    if (result.outcome === "no_anomaly") return { message: text.noAnomaly, isError: false };
 
     // Новое уведомление должно сразу появиться в колокольчике: он лежит в общем layout.
     if (result.isNew) revalidatePath("/", "layout");
     const template = result.isNew ? text.created : text.alreadyReported;
     return {
-      message: fillTemplate(template, { drop: describeDrop(result.drop) }),
+      message: fillTemplate(template, {
+        anomalies: result.anomalies.map(describeAnomaly).join("; "),
+      }),
       isError: false,
     };
   } catch (error) {
