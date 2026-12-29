@@ -1,6 +1,9 @@
 import { io } from "next/cache";
 
 import { getCurrentUser } from "@/lib/current-member";
+import { toLocalIsoDate } from "@/lib/date";
+import { getDeliveryMetrics } from "@/modules/delivery/service";
+import type { DeliveryMetrics } from "@/modules/delivery/types";
 import { getMetricTrend } from "@/modules/metrics/service";
 import type { MetricTrend } from "@/modules/metrics/types";
 
@@ -12,4 +15,11 @@ export async function loadConversion(): Promise<MetricTrend | null> {
   await io();
   await getCurrentUser();
   return getMetricTrend("payment_conversion");
+}
+
+/** Velocity, cycle time и прогноз на сегодня. */
+export async function loadDelivery(): Promise<DeliveryMetrics> {
+  await io();
+  await getCurrentUser();
+  return getDeliveryMetrics(toLocalIsoDate(new Date()));
 }

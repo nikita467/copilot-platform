@@ -12,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import messages from "@/messages/ru.json";
 
 import { ConversionSection } from "./conversion-section";
+import { DeliverySection } from "./delivery-section";
 
 export const metadata = sectionMetadata("dashboard");
 
@@ -32,6 +33,9 @@ export default function DashboardPage() {
       </div>
       <Suspense fallback={<ConversionSkeleton />}>
         <ConversionSection />
+      </Suspense>
+      <Suspense fallback={<CardSkeleton className="h-96" />}>
+        <DeliverySection />
       </Suspense>
     </div>
   );

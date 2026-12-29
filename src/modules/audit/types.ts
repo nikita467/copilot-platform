@@ -16,5 +16,8 @@ export type AuditEventInput = {
   after: AuditFields | null;
 };
 
+/** Запись получила статус: при создании или при изменении. */
+export type StatusChange = { entityId: string; status: string; at: Date };
+
 /** Событие из журнала вместе с именем человека. */
 export type AuditEvent = AuditLogRow & { actorName: string };
