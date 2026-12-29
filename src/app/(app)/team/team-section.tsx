@@ -9,6 +9,7 @@ import { TeamProposals } from "@/components/shared/team/team-proposals";
 import { Card, CardContent } from "@/components/ui/card";
 import { currentUserCan } from "@/lib/current-member";
 import messages from "@/messages/ru.json";
+import { tourBlock } from "@/modules/tour/steps";
 
 import { loadTeam } from "./controller";
 
@@ -24,7 +25,7 @@ export async function TeamSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-labelledby="workload-title">
+      <section aria-labelledby="workload-title" {...tourBlock("workload")}>
         <Card>
           <CardContent className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">

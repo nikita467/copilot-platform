@@ -22,8 +22,8 @@ describe("адреса шагов", () => {
     expect(TOUR_STEPS.map((step) => getTourHref(step, targets))).toEqual([
       "/dashboard?tour=conversion",
       "/tasks?view=board&tour=board",
-      "/dashboard?tour=suggest",
-      "/dashboard?tour=confirm",
+      "/team?tour=suggest",
+      "/team?tour=confirm",
       "/tasks/t2?tour=journal",
       "/rooms/r1?tour=room",
       "/dashboard/report?tour=report",

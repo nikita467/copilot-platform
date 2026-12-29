@@ -3,7 +3,6 @@ import { io } from "next/cache";
 import { getCurrentUser } from "@/lib/current-member";
 import { getMetricTrend } from "@/modules/metrics/service";
 import type { MetricTrend } from "@/modules/metrics/types";
-import { getTeamLoad, type MemberLoad } from "@/modules/team/service";
 
 // Контроллер дашборда: зовёт сервис. В базу не ходит.
 
@@ -13,11 +12,4 @@ export async function loadConversion(): Promise<MetricTrend | null> {
   await io();
   await getCurrentUser();
   return getMetricTrend("payment_conversion");
-}
-
-/** Нагрузка каждого участника по его незавершённым задачам. */
-export async function loadWorkload(): Promise<MemberLoad[]> {
-  await io();
-  await getCurrentUser();
-  return getTeamLoad();
 }

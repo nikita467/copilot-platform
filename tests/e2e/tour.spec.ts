@@ -123,7 +123,7 @@ for (const name of ["alina", "denis"] as const) {
   test(`${name}: кнопки нет, адрес шага экскурсию не открывает`, async ({ page }) => {
     await loginAs(page, name, "/dashboard?tour=conversion");
     await expect(userMenu(page, name)).toBeVisible();
-    await expect(page.getByText(messages.Team.workload)).toBeVisible();
+    await expect(page.getByText(messages.Dashboard.conversion)).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("button", { name: t.start })).toHaveCount(0);
     await expect(tour(page)).toHaveCount(0);

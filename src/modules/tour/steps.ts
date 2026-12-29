@@ -55,9 +55,10 @@ export function parseTourStep(raw: string | null): TourStep | null {
 function getStepPath(step: TourStep, { taskId, roomId }: TourTargets): string {
   switch (step) {
     case "conversion":
+      return "/dashboard";
     case "suggest":
     case "confirm":
-      return "/dashboard";
+      return "/team";
     case "board":
       return "/tasks?view=board";
     case "journal":

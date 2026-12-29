@@ -13,20 +13,10 @@ import type { MemberLoad } from "@/modules/team/service";
 
 const t = messages.Team;
 
-type TeamLoadTableProps = {
-  load: MemberLoad[];
-  /** Таблицу слышит только скринридер: на экране те же числа уже есть у полос. */
-  screenReaderOnly?: boolean;
-};
-
-/** Те же числа, что у полос, таблицей. Ссылок нет: в скрытой таблице фокус был бы не виден. */
-export function TeamLoadTable({ load, screenReaderOnly = false }: TeamLoadTableProps) {
-  const region = { role: "region", "aria-label": t.scrollRegion, tabIndex: 0 };
+/** Те же числа, что у полос, таблицей. */
+export function TeamLoadTable({ load }: { load: MemberLoad[] }) {
   return (
-    <div
-      {...(screenReaderOnly ? {} : region)}
-      className={screenReaderOnly ? "sr-only" : SCROLL_REGION}
-    >
+    <div role="region" aria-label={t.scrollRegion} tabIndex={0} className={SCROLL_REGION}>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{t.tableCaption}</caption>
         <thead>
