@@ -8,7 +8,7 @@ import {
   type NewProductDailyStats,
 } from "@/modules/metrics/schema";
 import { METRIC_PERIODS } from "@/modules/metrics/period";
-import { getConversionTrend, getProductMetrics } from "@/modules/metrics/service";
+import { getConversionTrend, getMetricChecks, getProductMetrics } from "@/modules/metrics/service";
 import { seedDemoDataForTests } from "@/seed/test-seed";
 
 // Работает с настоящей базой: pnpm test:db. Перезаписывает демо-данные, как pnpm db:seed.
@@ -85,6 +85,21 @@ describe("метрики продуктов за период", () => {
     expect([products[0].days, totalDays]).toEqual([5, 7]);
     expect(products[0].metrics.every(({ change }) => change === null)).toBe(true);
   });
+});
+
+it("проверка метрик: у платежей аномалия в конверсии, остальное в норме", async () => {
+  const checks = await getMetricChecks("2026-12-15");
+  expect(checks.map(({ product, key }) => `${product}:${key}`)).toEqual([
+    "payments:conversion",
+    "payments:failed",
+    "payments:refunded",
+    "transfers:conversion",
+    "transfers:failed",
+    "transfers:fastCredited",
+  ]);
+  expect(checks.filter(({ isAnomaly }) => isAnomaly)).toMatchObject([
+    { key: "conversion", day: "2026-12-14", value: 51, usual: 61.8, change: -10.8 },
+  ]);
 });
 
 describe("база не принимает невозможные цифры", () => {

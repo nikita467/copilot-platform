@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "@/messages/ru.json";
 import { runMetricsCheck } from "@/modules/agents/metrics-analyst";
 import { setAgentStatus } from "@/modules/agents/service";
+import type { MetricCheck } from "@/modules/metrics/types";
 
 import { runMetricsCheckAction, setAgentStatusAction } from "./actions";
 import { INITIAL_AGENT_STATUS_STATE } from "./agent-status-state";
@@ -13,7 +14,6 @@ const ME = vi.hoisted(() => ({ memberId: "me", role: "member" }) as const);
 vi.mock("@/lib/current-member", () => ({ getCurrentActor: async () => ME }));
 vi.mock("@/modules/agents/metrics-analyst", () => ({
   runMetricsCheck: vi.fn(),
-  describeDrop: () => "Конверсия упала",
 }));
 vi.mock("@/modules/agents/service", () => ({ setAgentStatus: vi.fn() }));
 
@@ -62,25 +62,48 @@ it("роль не подходит — отказ, страницы не обн�
 });
 
 describe("runMetricsCheckAction", () => {
-  const drop = { from: 62, to: 51, points: 11, weekStart: "2026-12-07" };
+  const anomalies: MetricCheck[] = [
+    {
+      product: "payments",
+      key: "conversion",
+      day: "2026-12-14",
+      value: 51,
+      usual: 62,
+      change: -11,
+      isAnomaly: true,
+    },
+  ];
 
-  it("новое падение — обновляет страницы, повторное — нет", async () => {
-    vi.mocked(runMetricsCheck).mockResolvedValueOnce({ outcome: "drop", isNew: false, drop });
+  it("новая аномалия — обновляет страницы, повторное — нет", async () => {
+    vi.mocked(runMetricsCheck).mockResolvedValueOnce({
+      outcome: "anomaly",
+      isNew: false,
+      anomalies,
+    });
     expect((await runMetricsCheckAction()).message).toContain("уже сообщали");
     expect(revalidatePath).not.toHaveBeenCalled();
 
-    vi.mocked(runMetricsCheck).mockResolvedValueOnce({ outcome: "drop", isNew: true, drop });
+    vi.mocked(runMetricsCheck).mockResolvedValueOnce({
+      outcome: "anomaly",
+      isNew: true,
+      anomalies,
+    });
     const state = await runMetricsCheckAction();
-    expect(state).toEqual({ message: "Конверсия упала. Уведомление создано.", isError: false });
+    expect(state).toEqual({
+      message: "Платежи, конверсия: 51% вместо обычных 62%. Уведомление создано.",
+      isError: false,
+    });
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
   });
 
-  it("пауза, нет падения и сбой — свой текст", async () => {
+  it("пауза, всё в норме, мало данных и сбой — свой текст", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(runMetricsCheck).mockResolvedValueOnce({ outcome: "paused" });
     expect((await runMetricsCheckAction()).message).toBe(t.metricsCheck.paused);
-    vi.mocked(runMetricsCheck).mockResolvedValueOnce({ outcome: "no_drop" });
-    expect((await runMetricsCheckAction()).message).toBe(t.metricsCheck.noDrop);
+    vi.mocked(runMetricsCheck).mockResolvedValueOnce({ outcome: "no_anomaly" });
+    expect((await runMetricsCheckAction()).message).toBe(t.metricsCheck.noAnomaly);
+    vi.mocked(runMetricsCheck).mockResolvedValueOnce({ outcome: "no_data" });
+    expect((await runMetricsCheckAction()).message).toBe(t.metricsCheck.noData);
     vi.mocked(runMetricsCheck).mockRejectedValueOnce(new Error("ECONNREFUSED"));
     expect(await runMetricsCheckAction()).toEqual({ message: t.metricsCheck.error, isError: true });
   });

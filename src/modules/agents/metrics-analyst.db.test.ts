@@ -1,4 +1,4 @@
-import { and, between, eq, gte, like, sql } from "drizzle-orm";
+import { and, eq, gte, like, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { shiftIsoDate } from "@/lib/date";
@@ -24,7 +24,6 @@ import { seedDemoDataForTests } from "@/seed/test-seed";
 loadLocalEnv();
 
 const NOW = new Date(2026, 11, 15, 12);
-const LAST_WEEK = "2026-12-07";
 const NEXT_WEEK = "2026-12-14";
 const WEEK_LATER = new Date(2026, 11, 22, 12);
 const BUG = demoTaskId(6);
@@ -60,9 +59,9 @@ afterAll(async () => {
 describe("проверка метрик", () => {
   it("о падении сообщает продакт-менеджеру и предлагает действие, задачу не меняет", async () => {
     expect(await check()).toMatchObject({
-      outcome: "drop",
+      outcome: "anomaly",
       isNew: true,
-      drop: { from: 62, to: 51, points: 11 },
+      anomalies: [{ product: "payments", key: "conversion", day: "2026-12-14", value: 51 }],
     });
 
     const [proposal] = await priorityProposals();
@@ -77,7 +76,7 @@ describe("проверка метрик", () => {
       {
         recipientId: MEMBER_IDS.nikita,
         type: "metric_drop",
-        title: "Конверсия упала с 62% до 51%",
+        title: "Платежи, конверсия: 51% вместо обычных 61,8%",
         taskId: BUG,
         proposalId: proposal.id,
         isRead: false,
@@ -91,9 +90,9 @@ describe("проверка метрик", () => {
 
   it("повторная и одновременные проверки не создают дубликатов", async () => {
     const results = await Promise.all([check(), check(), check()]);
-    const created = results.filter((result) => result.outcome === "drop" && result.isNew);
+    const created = results.filter((result) => result.outcome === "anomaly" && result.isNew);
     expect(created).toHaveLength(1);
-    expect(await check()).toMatchObject({ outcome: "drop", isNew: false });
+    expect(await check()).toMatchObject({ outcome: "anomaly", isNew: false });
     expect(await dropNotifications()).toHaveLength(1);
     expect(await priorityProposals()).toHaveLength(1);
   });
@@ -104,7 +103,7 @@ describe("проверка метрик", () => {
     await rejectProposal(proposal.id, OWNER);
     await markAllNotificationsRead(MEMBER_IDS.nikita);
 
-    expect(await check()).toMatchObject({ outcome: "drop", isNew: false });
+    expect(await check()).toMatchObject({ outcome: "anomaly", isNew: false });
     expect(await dropNotifications()).toHaveLength(1);
     expect(await priorityProposals()).toHaveLength(1);
   });
@@ -115,11 +114,11 @@ describe("проверка метрик", () => {
     await getDb()
       .insert(productDailyStats)
       .values(
-        Array.from({ length: 7 }, (_, index) => ({
+        Array.from({ length: 8 }, (_, index) => ({
           product: "payments" as const,
           day: shiftIsoDate(NEXT_WEEK, index),
           openedCount: 100,
-          submittedCount: 42,
+          submittedCount: 41,
           succeededCount: 40,
           amountRub: 40_000,
           refundedCount: 0,
@@ -127,22 +126,31 @@ describe("проверка метрик", () => {
       );
     expect(await runMetricsCheck(WEEK_LATER, OWNER)).toMatchObject({
       isNew: true,
-      drop: { from: 51, to: 40 },
+      anomalies: [{ day: "2026-12-21", value: 40 }],
     });
     expect(await dropNotifications()).toHaveLength(2);
     // Предложение то же и ещё ждёт решения: второе по той же задаче не нужно.
     expect(await priorityProposals()).toHaveLength(1);
   });
 
-  it("ровно 5 п. п. — ничего не создаёт", async () => {
+  it("в пределах обычных колебаний — ничего не создаёт", async () => {
+    // Конверсия 60% при обычных 61,8%, доля отказов прежняя — 4%.
     const { openedCount, day, product } = productDailyStats;
     await getDb()
       .update(productDailyStats)
-      .set({ succeededCount: sql`${openedCount} * 57 / 100`, submittedCount: openedCount })
-      .where(and(eq(product, "payments"), between(day, LAST_WEEK, shiftIsoDate(LAST_WEEK, 6))));
-    expect(await check()).toEqual({ outcome: "no_drop" });
+      .set({
+        succeededCount: sql`${openedCount} * 60 / 100`,
+        submittedCount: sql`${openedCount} * 625 / 1000`,
+      })
+      .where(and(eq(product, "payments"), eq(day, NEXT_WEEK)));
+    expect(await check()).toEqual({ outcome: "no_anomaly" });
     expect(await dropNotifications()).toHaveLength(0);
     expect(await priorityProposals()).toHaveLength(0);
+  });
+
+  it("свежих данных нет — так и говорит", async () => {
+    expect(await runMetricsCheck(new Date(2027, 1, 1, 12), OWNER)).toEqual({ outcome: "no_data" });
+    expect(await dropNotifications()).toHaveLength(0);
   });
 
   it("агент на паузе ничего не делает, после включения — сообщает", async () => {
@@ -152,7 +160,7 @@ describe("проверка метрик", () => {
     expect(await priorityProposals()).toHaveLength(0);
 
     await setAgentStatus(AGENT_IDS.analyst, "active", OWNER);
-    expect(await check()).toMatchObject({ outcome: "drop", isNew: true });
+    expect(await check()).toMatchObject({ outcome: "anomaly", isNew: true });
   });
 
   it.each(["member", "viewer"] as const)(
@@ -177,7 +185,7 @@ describe("проверка метрик", () => {
     vi.spyOn(proposalsRepository, "insertProposal").mockRejectedValueOnce(new Error("сбой"));
     await expect(check()).rejects.toThrow("сбой");
     expect(await dropNotifications()).toHaveLength(0);
-    expect(await check()).toMatchObject({ outcome: "drop", isNew: true });
+    expect(await check()).toMatchObject({ outcome: "anomaly", isNew: true });
   });
 
   it("после подтверждения действие видно в истории агента", async () => {

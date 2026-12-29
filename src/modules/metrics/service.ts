@@ -1,5 +1,6 @@
-import { getWeekStart } from "@/lib/date";
-import { buildTrend } from "@/modules/metrics/detect-drop";
+import { getWeekStart, shiftIsoDate } from "@/lib/date";
+import { buildTrend } from "@/modules/metrics/trend";
+import { checkMetrics, DAYS_TO_CHECK } from "@/modules/metrics/anomaly";
 import {
   getMonthRanges,
   getPeriodRange,
@@ -14,11 +15,13 @@ import {
 } from "@/modules/metrics/product-metrics";
 import {
   selectAudienceTotals,
+  selectDailyTotals,
   selectLatestDailyConversion,
   selectPeriodTotals,
 } from "@/modules/metrics/repository";
 import {
   METRIC_PRODUCTS,
+  type MetricCheck,
   type MetricProduct,
   type MetricTrend,
   type ProductMetricsReport,
@@ -101,4 +104,13 @@ export async function getProductMetrics(
     };
   });
   return { period, range, totalDays, previous, months: person?.months ?? null, products };
+}
+
+/** Последний полный день каждой метрики и её обычный уровень (ADR 0020). */
+export async function getMetricChecks(today: string): Promise<MetricCheck[]> {
+  const days = await selectDailyTotals({
+    from: shiftIsoDate(today, -DAYS_TO_CHECK),
+    to: shiftIsoDate(today, -1),
+  });
+  return checkMetrics(days, today);
 }

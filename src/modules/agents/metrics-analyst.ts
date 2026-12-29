@@ -1,15 +1,15 @@
-import { toLocalIsoDate } from "@/lib/date";
-import { withTransaction } from "@/lib/db/client";
+import { getWeekStart, toLocalIsoDate } from "@/lib/date";
+import { withTransaction, type DbTransaction } from "@/lib/db/client";
 import { fillTemplate } from "@/lib/fill-template";
 import { formatDueDate, formatNumber } from "@/lib/format";
 import messages from "@/messages/ru.json";
 import { findAgentByKey } from "@/modules/agents/repository";
 import { answerConversionDrop } from "@/modules/assistant/answers/conversion-drop";
-import type { AnswerItem } from "@/modules/assistant/types";
+import type { AnswerItem, AssistantAnswer } from "@/modules/assistant/types";
 import { can, type Actor } from "@/modules/auth/permissions";
-import { detectDrop } from "@/modules/metrics/detect-drop";
-import { getConversionTrend } from "@/modules/metrics/service";
-import type { MetricDrop } from "@/modules/metrics/types";
+import { describeAnomaly } from "@/modules/metrics/describe-anomaly";
+import { getMetricChecks } from "@/modules/metrics/service";
+import type { MetricCheck } from "@/modules/metrics/types";
 import {
   linkNotificationsToProposal,
   notifyProductManagersOnce,
@@ -26,57 +26,77 @@ export type MetricsCheckResult =
   /** Проверку запускает только владелец. */
   | { outcome: "forbidden" }
   | { outcome: "paused" }
-  | { outcome: "no_drop" }
-  /** Падение есть. `isNew` — сообщили сейчас; false — уже сообщали раньше. */
-  | { outcome: "drop"; isNew: boolean; drop: MetricDrop };
+  /** Свежих данных или истории мало: сказать «всё в порядке» было бы неправдой. */
+  | { outcome: "no_data" }
+  | { outcome: "no_anomaly" }
+  /** Аномалии есть. `isNew` — хотя бы об одной сообщили сейчас; false — обо всех уже сообщали. */
+  | { outcome: "anomaly"; isNew: boolean; anomalies: MetricCheck[] };
 
-export function describeDrop(drop: MetricDrop): string {
-  return fillTemplate(t.title, { from: formatNumber(drop.from), to: formatNumber(drop.to) });
+function describeDetails(anomaly: MetricCheck, hypothesis: AnswerItem | undefined): string {
+  const details = fillTemplate(t.body, {
+    day: formatDueDate(anomaly.day),
+    points: formatNumber(Math.abs(anomaly.change ?? 0)),
+  });
+  if (!hypothesis?.task) return details;
+  return `${details} ${fillTemplate(t.hypothesis, { hypothesis: hypothesis.title, task: hypothesis.task.title })}`;
 }
 
-function describeDetails(drop: MetricDrop, hypothesis: AnswerItem | undefined): string {
-  const points = fillTemplate(t.body, {
-    week: formatDueDate(drop.weekStart),
-    points: formatNumber(drop.points),
+/** Гипотезы и предложение умеем собирать только для конверсии платежей. */
+const isPaymentConversion = ({ product, key }: MetricCheck) =>
+  product === "payments" && key === "conversion";
+
+/** Сообщает об одной аномалии. false — на этой неделе о ней уже сообщали. */
+async function reportAnomaly(
+  tx: DbTransaction,
+  anomaly: MetricCheck,
+  answer: AssistantAnswer,
+  memberId: string,
+): Promise<boolean> {
+  const explained = isPaymentConversion(anomaly);
+  const suggestions = explained ? answer.suggestions : [];
+  const hypothesis = explained ? answer.sections[0]?.items[0] : undefined;
+  const notificationIds = await notifyProductManagersOnce(tx, {
+    type: "metric_drop",
+    title: describeAnomaly(anomaly),
+    body: describeDetails(anomaly, hypothesis),
+    taskId: suggestions[0]?.task.id ?? null,
+    dedupeKey: `metric_drop:${anomaly.product}:${anomaly.key}:${getWeekStart(anomaly.day)}`,
   });
-  if (!hypothesis?.task) return points;
-  return `${points} ${fillTemplate(t.hypothesis, { hypothesis: hypothesis.title, task: hypothesis.task.title })}`;
+  if (notificationIds.length === 0) return false;
+
+  const { proposals } = await saveSuggestionsInTransaction(tx, suggestions, memberId);
+  const [proposal] = proposals;
+  if (proposal) await linkNotificationsToProposal(tx, notificationIds, proposal.id);
+  return true;
 }
 
 /**
- * Проверяет конверсию оплаты. О падении сообщает один раз: повторная или одновременная проверка
- * той же недели ничего не создаёт, даже если предложение уже отклонили.
+ * Проверяет метрики по тому же правилу, что и баннер на дашборде (ADR 0020). Об одной метрике
+ * сообщает раз в неделю: повторная или одновременная проверка ничего не создаёт, даже если
+ * предложение уже отклонили.
  * `actor` — человек, который запустил проверку. Нужно право agents.manage.
  */
 export async function runMetricsCheck(now: Date, actor: Actor): Promise<MetricsCheckResult> {
   if (!can(actor.role, "agents.manage")) return { outcome: "forbidden" };
   const today = toLocalIsoDate(now);
-  const [trend, { items: tasks }, backlog] = await Promise.all([
-    getConversionTrend("payments", today),
+  const [checks, { items: tasks }, backlog] = await Promise.all([
+    getMetricChecks(today),
     getTaskList({ status: "all", sort: "due", today }),
     getBacklog(),
   ]);
-  const drop = detectDrop(trend);
+  const anomalies = checks.filter(({ isAnomaly }) => isAnomaly);
 
   return withTransaction(async (tx) => {
     const agent = await findAgentByKey(tx, "metrics_analyst");
     if (agent?.status !== "active") return { outcome: "paused" };
-    if (drop === null) return { outcome: "no_drop" };
+    if (checks.every(({ usual }) => usual === null)) return { outcome: "no_data" };
+    if (anomalies.length === 0) return { outcome: "no_anomaly" };
 
-    const { sections, suggestions } = answerConversionDrop({ trend, tasks, backlog, today });
-    const [hypothesis] = sections[0]?.items ?? [];
-    const notificationIds = await notifyProductManagersOnce(tx, {
-      type: "metric_drop",
-      title: describeDrop(drop),
-      body: describeDetails(drop, hypothesis),
-      taskId: suggestions[0]?.task.id ?? null,
-      dedupeKey: `metric_drop:payment_conversion:${drop.weekStart}`,
-    });
-    if (notificationIds.length === 0) return { outcome: "drop", isNew: false, drop };
-
-    const { proposals } = await saveSuggestionsInTransaction(tx, suggestions, actor.memberId);
-    const [proposal] = proposals;
-    if (proposal) await linkNotificationsToProposal(tx, notificationIds, proposal.id);
-    return { outcome: "drop", isNew: true, drop };
+    const answer = answerConversionDrop({ checks, tasks, backlog, today });
+    let isNew = false;
+    for (const anomaly of anomalies) {
+      if (await reportAnomaly(tx, anomaly, answer, actor.memberId)) isNew = true;
+    }
+    return { outcome: "anomaly", isNew, anomalies };
   });
 }

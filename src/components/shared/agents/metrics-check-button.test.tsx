@@ -30,8 +30,8 @@ it("результат озвучен, фокус на кнопке; пока п
   expect(screen.getByRole("status").textContent).toBe(t.checking);
   await user.click(button());
 
-  await act(async () => finish({ message: t.noDrop, isError: false }));
-  expect(screen.getByRole("status").textContent).toBe(t.noDrop);
+  await act(async () => finish({ message: t.noAnomaly, isError: false }));
+  expect(screen.getByRole("status").textContent).toBe(t.noAnomaly);
   expect(document.activeElement).toBe(button());
   expect(action).toHaveBeenCalledOnce();
 });

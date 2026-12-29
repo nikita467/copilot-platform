@@ -21,8 +21,22 @@ export type MetricTrend = {
   change: number | null;
 };
 
-/** Найденное падение: с какого значения, до какого и на какой неделе. */
-export type MetricDrop = { from: number; to: number; points: number; weekStart: string };
+/** За какими метриками следим. Только доли: количество за оборвавшийся день дало бы ложную тревогу. */
+export type MonitoredMetricKey = "conversion" | "failed" | "refunded" | "fastCredited";
+
+/** Последний полный день метрики рядом с её обычным уровнем, в процентах (ADR 0020). */
+export type MetricCheck = {
+  product: MetricProduct;
+  key: MonitoredMetricKey;
+  day: string;
+  value: number;
+  /** Медиана тех же дней недели. null — истории мало, сравнивать не с чем. */
+  usual: number | null;
+  /** Отличие от обычного уровня в процентных пунктах. */
+  change: number | null;
+  /** Метрика хуже обычного сильнее, чем обычно колеблется. */
+  isAnomaly: boolean;
+};
 
 /** Суммы за период. `days` — за сколько дней есть данные. */
 export type PeriodTotals = {
@@ -34,6 +48,8 @@ export type PeriodTotals = {
   refunded: number;
   fastCredited: number;
 };
+
+export type DailyTotals = { product: MetricProduct; day: string } & PeriodTotals;
 
 export type ProductMetricKey =
   "conversion" | "failed" | "operations" | "amount" | "averageAmount" | "refunded" | "fastCredited";

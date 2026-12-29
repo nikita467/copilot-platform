@@ -5,8 +5,8 @@ import { toLocalIsoDate } from "@/lib/date";
 import { getDeliveryMetrics } from "@/modules/delivery/service";
 import type { DeliveryMetrics } from "@/modules/delivery/types";
 import type { MetricPeriod } from "@/modules/metrics/period";
-import { getProductMetrics } from "@/modules/metrics/service";
-import type { ProductMetricsReport } from "@/modules/metrics/types";
+import { getMetricChecks, getProductMetrics } from "@/modules/metrics/service";
+import type { MetricCheck, ProductMetricsReport } from "@/modules/metrics/types";
 
 // Контроллер дашборда: зовёт сервис. В базу не ходит.
 
@@ -16,6 +16,14 @@ export async function loadProductMetrics(period: MetricPeriod): Promise<ProductM
   await io();
   await getCurrentUser();
   return getProductMetrics(period, toLocalIsoDate(new Date()));
+}
+
+/** Метрики, которые сейчас хуже своего обычного уровня. */
+export async function loadAnomalies(): Promise<MetricCheck[]> {
+  await io();
+  await getCurrentUser();
+  const checks = await getMetricChecks(toLocalIsoDate(new Date()));
+  return checks.filter(({ isAnomaly }) => isAnomaly);
 }
 
 /** Velocity, cycle time и прогноз на сегодня. */
