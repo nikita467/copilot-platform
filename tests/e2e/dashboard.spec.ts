@@ -7,11 +7,14 @@ import { expectAccessible } from "./support/accessibility";
 import { loginAs } from "./support/login";
 
 const t = messages.Delivery;
+const pm = messages.ProductMetrics;
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
 for (const theme of ["light", "dark"] satisfies Theme[]) {
-  test(`темп команды виден наблюдателю и доступен, тема ${theme}`, async ({ page }) => {
+  test(`метрики продуктов и темп команды видны наблюдателю и доступны, тема ${theme}`, async ({
+    page,
+  }) => {
     await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
       THEME_STORAGE_KEY,
       theme,
@@ -22,7 +25,13 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
     // Шесть недель и строка заголовков.
     await expect(section.getByRole("table").getByRole("row")).toHaveCount(7);
     await expect(section.getByText(t.forecast.assumption)).toBeVisible();
-    await expect(page.getByText(messages.Dashboard.conversion)).toBeVisible();
+
+    // «Месяц» — самый длинный вариант: с метриками на человека.
+    const metrics = page.getByRole("region", { name: pm.title });
+    await metrics.getByRole("link", { name: pm.periods.month, exact: true }).press("Enter");
+    await expect(page).toHaveURL("/dashboard?period=month");
+    await expect(metrics.locator('[aria-current="true"]')).toHaveText(pm.periods.month);
+    await expect(metrics.getByRole("heading", { name: pm.perPersonTitle })).toHaveCount(2);
 
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 800 });
@@ -35,3 +44,18 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
     }
   });
 }
+
+test("каждый период показывает оба продукта; неверный период в адресе — «Неделя»", async ({
+  page,
+}) => {
+  await loginAs(page, "denis", "/dashboard?period=decade");
+  const metrics = page.getByRole("region", { name: pm.title });
+  await expect(metrics.locator('[aria-current="true"]')).toHaveText(pm.periods.week);
+  for (const name of Object.values(pm.periods)) {
+    await metrics.getByRole("link", { name, exact: true }).click();
+    await expect(metrics.locator('[aria-current="true"]')).toHaveText(name);
+    for (const product of Object.values(pm.products)) {
+      await expect(metrics.getByRole("heading", { name: product })).toBeVisible();
+    }
+  }
+});

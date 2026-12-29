@@ -4,17 +4,18 @@ import { getCurrentUser } from "@/lib/current-member";
 import { toLocalIsoDate } from "@/lib/date";
 import { getDeliveryMetrics } from "@/modules/delivery/service";
 import type { DeliveryMetrics } from "@/modules/delivery/types";
-import { getConversionTrend } from "@/modules/metrics/service";
-import type { MetricTrend } from "@/modules/metrics/types";
+import type { MetricPeriod } from "@/modules/metrics/period";
+import { getProductMetrics } from "@/modules/metrics/service";
+import type { ProductMetricsReport } from "@/modules/metrics/types";
 
 // Контроллер дашборда: зовёт сервис. В базу не ходит.
 
-/** Конверсия оплаты за последнюю неделю. null — данных ещё нет. */
-export async function loadConversion(): Promise<MetricTrend | null> {
+/** Метрики платежей и переводов за период. */
+export async function loadProductMetrics(period: MetricPeriod): Promise<ProductMetricsReport> {
   // Читаем при каждом запросе: в заготовке страницы цифры устарели бы.
   await io();
   await getCurrentUser();
-  return getConversionTrend("payments", toLocalIsoDate(new Date()));
+  return getProductMetrics(period, toLocalIsoDate(new Date()));
 }
 
 /** Velocity, cycle time и прогноз на сегодня. */

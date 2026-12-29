@@ -11,12 +11,12 @@ import { StartTourButton } from "@/components/shared/tour/start-tour-button";
 import { buttonVariants } from "@/components/ui/button";
 import messages from "@/messages/ru.json";
 
-import { ConversionSection } from "./conversion-section";
 import { DeliverySection } from "./delivery-section";
+import { ProductMetricsSection, ProductMetricsSkeleton } from "./product-metrics-section";
 
 export const metadata = sectionMetadata("dashboard");
 
-export default function DashboardPage() {
+export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap justify-end gap-2">
@@ -31,21 +31,12 @@ export default function DashboardPage() {
         </Link>
         <AskAssistantButton />
       </div>
-      <Suspense fallback={<ConversionSkeleton />}>
-        <ConversionSection />
+      <Suspense fallback={<ProductMetricsSkeleton />}>
+        <ProductMetricsSection searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={<CardSkeleton className="h-96" />}>
         <DeliverySection />
       </Suspense>
-    </div>
-  );
-}
-
-/** Та же сетка, что и у карточки, чтобы страница не прыгала. */
-function ConversionSkeleton() {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <CardSkeleton className="h-40" />
     </div>
   );
 }
