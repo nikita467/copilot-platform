@@ -1,4 +1,5 @@
 import { daysBetween, getWeekStart, shiftIsoDate, toLocalIsoDate } from "@/lib/date";
+import { getMonthStart } from "@/modules/metrics/period";
 import type { NewProductDailyStats, NewProductMonthlyAudience } from "@/modules/metrics/schema";
 import { METRIC_PRODUCTS, type MetricProduct } from "@/modules/metrics/types";
 
@@ -67,12 +68,6 @@ const idsUpTo = (prefixes: Record<MetricProduct, string>, count: number) =>
 /** Все id, которые seed мог вставить в прошлый раз. */
 export const DEMO_METRIC_DAY_IDS = idsUpTo(DAY_ID_PREFIX, MAX_DAYS);
 export const DEMO_METRIC_MONTH_IDS = idsUpTo(MONTH_ID_PREFIX, FULL_MONTHS + 1);
-
-/** Первое число месяца, который был `monthsAgo` месяцев назад. */
-function getMonthStart(today: string, monthsAgo: number): string {
-  const [year, month] = today.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1 - monthsAgo, 1)).toISOString().slice(0, 10);
-}
 
 /** Конверсия недели в целых процентах: за два года понемногу выросла на 4 пункта. */
 function getWeekConversion(profile: ProductProfile, weeksAgo: number): number {

@@ -40,3 +40,8 @@ it("сравнить не с чем — строки изменения нет",
   render(<StatCard label="Конверсия" value={51} unit="percent" />);
   expect(screen.queryByText(/п\.п\./)).toBeNull();
 });
+
+it("падение в процентах — с настоящим минусом, а не дефисом", () => {
+  render(<StatCard label="Операции" value={100} change={-5.1} />);
+  expect(visible("−5,1 %").closest("p")?.className).toContain("text-destructive");
+});

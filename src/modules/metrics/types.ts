@@ -1,3 +1,5 @@
+import type { DateRange, MetricPeriod } from "@/modules/metrics/period";
+
 /**
  * Метрики продуктов. Из этого списка строится enum metric_product в schema.ts.
  * Файл нарочно без импортов базы: его используют чистые функции и компоненты.
@@ -21,3 +23,48 @@ export type MetricTrend = {
 
 /** Найденное падение: с какого значения, до какого и на какой неделе. */
 export type MetricDrop = { from: number; to: number; points: number; weekStart: string };
+
+/** Суммы за период. `days` — за сколько дней есть данные. */
+export type PeriodTotals = {
+  days: number;
+  opened: number;
+  submitted: number;
+  succeeded: number;
+  amountRub: number;
+  refunded: number;
+  fastCredited: number;
+};
+
+export type ProductMetricKey =
+  "conversion" | "failed" | "operations" | "amount" | "averageAmount" | "refunded" | "fastCredited";
+export type PersonMetricKey = "openingsPerPerson" | "operationsPerPerson";
+export type AnyMetricKey = ProductMetricKey | PersonMetricKey;
+
+/** Доли — в процентах, их изменение — в процентных пунктах; остальное изменение — в процентах. */
+export type MetricValue<Key = AnyMetricKey> = {
+  key: Key;
+  /** null — посчитать нельзя: например, не было ни одного открытия. */
+  value: number | null;
+  /** null — сравнить не с чем. */
+  change: number | null;
+};
+
+export type ProductMetrics = {
+  product: MetricProduct;
+  /** За сколько дней периода есть данные. 0 — данных нет, метрик тоже. */
+  days: number;
+  metrics: MetricValue<ProductMetricKey>[];
+  /** На активного человека в месяц. null — период короче месяца. */
+  perPerson: MetricValue<PersonMetricKey>[] | null;
+};
+
+export type ProductMetricsReport = {
+  period: MetricPeriod;
+  range: DateRange;
+  totalDays: number;
+  /** null — сравнения нет: сегодняшний день не закончился. */
+  previous: DateRange | null;
+  /** За какие полные месяцы посчитаны метрики на человека. */
+  months: DateRange | null;
+  products: ProductMetrics[];
+};

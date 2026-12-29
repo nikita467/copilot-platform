@@ -13,6 +13,10 @@ describe("describeChange", () => {
     expect(describeChange(-3, "down")).toEqual({ direction: "down", tone: "good" });
   });
 
+  it("при goodDirection: none изменение без оценки", () => {
+    expect(describeChange(3, "none")).toEqual({ direction: "up", tone: "neutral" });
+  });
+
   it("ноль — без изменений и без оценки", () => {
     expect(describeChange(0)).toEqual({ direction: "flat", tone: "neutral" });
     expect(describeChange(0, "down")).toEqual({ direction: "flat", tone: "neutral" });

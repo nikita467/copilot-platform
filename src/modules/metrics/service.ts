@@ -1,7 +1,28 @@
 import { getWeekStart } from "@/lib/date";
 import { buildTrend } from "@/modules/metrics/detect-drop";
-import { selectLatestDailyConversion } from "@/modules/metrics/repository";
-import type { MetricProduct, MetricTrend } from "@/modules/metrics/types";
+import {
+  getMonthRanges,
+  getPeriodRange,
+  type DateRange,
+  type MetricPeriod,
+} from "@/modules/metrics/period";
+import {
+  calculatePersonMetrics,
+  calculateProductMetrics,
+  countDays,
+  type MonthTotals,
+} from "@/modules/metrics/product-metrics";
+import {
+  selectAudienceTotals,
+  selectLatestDailyConversion,
+  selectPeriodTotals,
+} from "@/modules/metrics/repository";
+import {
+  METRIC_PRODUCTS,
+  type MetricProduct,
+  type MetricTrend,
+  type ProductMetricsReport,
+} from "@/modules/metrics/types";
 import { toWeeklyConversion } from "@/modules/metrics/weekly-conversion";
 
 /** В трёх неделях данных точно есть две полные, даже если последняя оборвалась. */
@@ -17,4 +38,67 @@ export async function getConversionTrend(
 ): Promise<MetricTrend | null> {
   const days = await selectLatestDailyConversion(product, getWeekStart(today), DAYS_TO_READ);
   return buildTrend(toWeeklyConversion(days));
+}
+
+/** Суммы и число людей за полные месяцы — отдельно для каждого продукта. */
+async function loadMonths(range: DateRange): Promise<(product: MetricProduct) => MonthTotals> {
+  const [totals, audience] = await Promise.all([
+    selectPeriodTotals(range),
+    selectAudienceTotals(range),
+  ]);
+  return (product) => {
+    const people = audience.find((row) => row.product === product);
+    return {
+      totals: totals.find((row) => row.product === product) ?? null,
+      people: people?.people ?? 0,
+      months: people?.months ?? 0,
+    };
+  };
+}
+
+/** Метрики на человека по продуктам. null — период короче месяца. */
+async function loadPersonMetrics(period: MetricPeriod, today: string) {
+  const ranges = getMonthRanges(period, today);
+  if (ranges === null) return null;
+  const [current, previous] = await Promise.all([
+    loadMonths(ranges.current),
+    loadMonths(ranges.previous),
+  ]);
+  return {
+    months: ranges.current,
+    forProduct: (product: MetricProduct) =>
+      calculatePersonMetrics(ranges, current(product), previous(product)),
+  };
+}
+
+/**
+ * Метрики продуктов за период и изменение к такому же прошлому отрезку (ADR 0019).
+ * Если в одном из отрезков не хватает дней, изменения нет: сравнение было бы нечестным.
+ */
+export async function getProductMetrics(
+  period: MetricPeriod,
+  today: string,
+): Promise<ProductMetricsReport> {
+  const { current: range, previous } = getPeriodRange(period, today);
+  const totalDays = countDays(range);
+  const [current, before, person] = await Promise.all([
+    selectPeriodTotals(range),
+    previous === null ? [] : selectPeriodTotals(previous),
+    loadPersonMetrics(period, today),
+  ]);
+
+  const products = METRIC_PRODUCTS.map((product) => {
+    const totals = current.find((row) => row.product === product);
+    const past = before.find((row) => row.product === product);
+    const comparable = totals?.days === totalDays && past?.days === totalDays;
+    return {
+      product,
+      days: totals?.days ?? 0,
+      metrics: totals
+        ? calculateProductMetrics(product, totals, comparable && past ? past : null)
+        : [],
+      perPerson: person?.forProduct(product) ?? null,
+    };
+  });
+  return { period, range, totalDays, previous, months: person?.months ?? null, products };
 }

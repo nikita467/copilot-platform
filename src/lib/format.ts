@@ -105,3 +105,46 @@ export function formatPoints(change: number): string {
   const text = pointsFormat.format(change).replace("-", "−");
   return fillTemplate(messages.StatCard.pointsShort, { change: text });
 }
+
+const roubles = { style: "currency", currency: "RUB" } as const;
+const roublesFormat = new Intl.NumberFormat(LOCALE, { ...roubles, maximumFractionDigits: 0 });
+const compactRoublesFormat = new Intl.NumberFormat(LOCALE, {
+  ...roubles,
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** 1850.4 → «1 850 ₽». */
+export function formatRoubles(value: number | null): string {
+  return value === null ? EMPTY_VALUE : roublesFormat.format(value);
+}
+
+/** 78412345 → «78,4 млн ₽». */
+export function formatRoublesCompact(value: number | null): string {
+  return value === null ? EMPTY_VALUE : compactRoublesFormat.format(value);
+}
+
+const dayRangeFormat = new Intl.DateTimeFormat(LOCALE, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const monthRangeFormat = new Intl.DateTimeFormat(LOCALE, {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+const formatRange = (format: Intl.DateTimeFormat, from: string, to: string) =>
+  format.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
+
+/** «2026-12-22», «2026-12-28» → «22–28 дек. 2026 г.». */
+export function formatDayRange(from: string, to: string): string {
+  return formatRange(dayRangeFormat, from, to);
+}
+
+/** «2026-09-01», «2026-11-30» → «сентябрь – ноябрь 2026 г.». */
+export function formatMonthRange(from: string, to: string): string {
+  return formatRange(monthRangeFormat, from, to);
+}

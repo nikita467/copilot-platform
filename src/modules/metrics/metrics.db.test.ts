@@ -7,7 +7,8 @@ import {
   productMonthlyAudience,
   type NewProductDailyStats,
 } from "@/modules/metrics/schema";
-import { getConversionTrend } from "@/modules/metrics/service";
+import { METRIC_PERIODS } from "@/modules/metrics/period";
+import { getConversionTrend, getProductMetrics } from "@/modules/metrics/service";
 import { seedDemoDataForTests } from "@/seed/test-seed";
 
 // Работает с настоящей базой: pnpm test:db. Перезаписывает демо-данные, как pnpm db:seed.
@@ -43,6 +44,46 @@ describe("конверсия за последнюю полную неделю",
 
   it("данных до этой даты нет — null", async () => {
     expect(await getConversionTrend("payments", "2020-01-01")).toBeNull();
+  });
+});
+
+describe("метрики продуктов за период", () => {
+  it("за любой период есть оба продукта, а сравнение — везде, кроме «сегодня»", async () => {
+    for (const period of METRIC_PERIODS) {
+      const { products, totalDays } = await getProductMetrics(period, "2026-12-15");
+      expect(products.map(({ product }) => product)).toEqual(["payments", "transfers"]);
+      for (const { days, metrics, perPerson } of products) {
+        expect(days, period).toBe(totalDays);
+        const values = [...metrics, ...(perPerson ?? [])];
+        expect(
+          values.every(({ value }) => value !== null),
+          period,
+        ).toBe(true);
+        expect(values.every(({ change }) => (change === null) === (period === "today"))).toBe(true);
+      }
+    }
+  });
+
+  it("неделя после падения: конверсия платежей ниже прошлой, у переводов почти та же", async () => {
+    const { products } = await getProductMetrics("week", "2026-12-14");
+    const conversions = products.map(({ metrics }) => metrics[0]);
+    expect(conversions[0]).toEqual({ key: "conversion", value: 51, change: -11 });
+    expect(conversions[1]).toEqual({ key: "conversion", value: 78, change: 0 });
+  });
+
+  it("seed запускали вчера: за сегодня данных нет, неделя полная", async () => {
+    const today = await getProductMetrics("today", "2026-12-16");
+    expect(today.products.map(({ days, metrics }) => [days, metrics])).toEqual([
+      [0, []],
+      [0, []],
+    ]);
+    expect((await getProductMetrics("week", "2026-12-16")).products[0].days).toBe(7);
+  });
+
+  it("части дней нет — значение есть, сравнения нет", async () => {
+    const { products, totalDays } = await getProductMetrics("week", "2026-12-18");
+    expect([products[0].days, totalDays]).toEqual([5, 7]);
+    expect(products[0].metrics.every(({ change }) => change === null)).toBe(true);
   });
 });
 
