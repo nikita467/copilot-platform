@@ -1,6 +1,6 @@
 import { toLocalIsoDate } from "@/lib/date";
 import { listAuditEventsSince } from "@/modules/audit/service";
-import { getMetricTrend } from "@/modules/metrics/service";
+import { getConversionTrend } from "@/modules/metrics/service";
 import type { WeeklyReport } from "@/modules/reports/types";
 import { getReportStart, groupByEvents } from "@/modules/reports/weekly-activity";
 import { getRoomResultsSince } from "@/modules/rooms/results-service";
@@ -21,7 +21,7 @@ export async function getWeeklyReport(now: Date): Promise<WeeklyReport> {
     getTaskBoard({ sort: "due", today }),
     listAuditEventsSince("task", start),
     getTeamLoad(),
-    getMetricTrend("payment_conversion"),
+    getConversionTrend("payments", today),
     getRoomResultsSince(start),
   ]);
   const tasks = sortTasks(

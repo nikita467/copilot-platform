@@ -10,7 +10,12 @@ import {
   type NewKnowledgeEntryRow,
   type NewKnowledgeLinkRow,
 } from "@/modules/knowledge/schema";
-import { metricValues, type NewMetricValue } from "@/modules/metrics/schema";
+import {
+  productDailyStats,
+  productMonthlyAudience,
+  type NewProductDailyStats,
+  type NewProductMonthlyAudience,
+} from "@/modules/metrics/schema";
 import { notifications } from "@/modules/notifications/schema";
 import { assistantProposals, type NewProposalRow } from "@/modules/proposals/schema";
 import {
@@ -51,7 +56,8 @@ export async function deleteDemoRows(
     agentIds: string[];
     eventIds: string[];
     knowledgeEntryIds: string[];
-    metricIds: string[];
+    metricDayIds: string[];
+    metricMonthIds: string[];
     taskIds: string[];
     notificationIds: string[];
     proposalIds: string[];
@@ -84,7 +90,10 @@ export async function deleteDemoRows(
     ),
   );
   await tx.delete(assistantProposals).where(demoProposals);
-  await tx.delete(metricValues).where(inArray(metricValues.id, ids.metricIds));
+  await tx.delete(productDailyStats).where(inArray(productDailyStats.id, ids.metricDayIds));
+  await tx
+    .delete(productMonthlyAudience)
+    .where(inArray(productMonthlyAudience.id, ids.metricMonthIds));
   await tx
     .delete(knowledgeLinks)
     .where(
@@ -233,8 +242,13 @@ export async function insertProposals(tx: DbTransaction, rows: NewProposalRow[])
   await tx.insert(assistantProposals).values(rows);
 }
 
-export async function insertMetricValues(tx: DbTransaction, rows: NewMetricValue[]): Promise<void> {
-  await tx.insert(metricValues).values(rows);
+export async function insertProductMetrics(
+  tx: DbTransaction,
+  days: NewProductDailyStats[],
+  audience: NewProductMonthlyAudience[],
+): Promise<void> {
+  await tx.insert(productDailyStats).values(days);
+  await tx.insert(productMonthlyAudience).values(audience);
 }
 
 export async function insertKnowledge(

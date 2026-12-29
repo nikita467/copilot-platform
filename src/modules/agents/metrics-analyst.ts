@@ -8,7 +8,7 @@ import { answerConversionDrop } from "@/modules/assistant/answers/conversion-dro
 import type { AnswerItem } from "@/modules/assistant/types";
 import { can, type Actor } from "@/modules/auth/permissions";
 import { detectDrop } from "@/modules/metrics/detect-drop";
-import { getMetricTrend } from "@/modules/metrics/service";
+import { getConversionTrend } from "@/modules/metrics/service";
 import type { MetricDrop } from "@/modules/metrics/types";
 import {
   linkNotificationsToProposal,
@@ -20,7 +20,6 @@ import { getBacklog, getTaskList } from "@/modules/tasks/service";
 // Агент «Аналитик метрик». Сам в базу не пишет: уведомление создаёт сервис уведомлений,
 // предложение — сервис предложений, а задачу изменит только человек, который его подтвердит.
 
-const METRIC = "payment_conversion";
 const t = messages.Agents.metricsCheck;
 
 export type MetricsCheckResult =
@@ -53,7 +52,7 @@ export async function runMetricsCheck(now: Date, actor: Actor): Promise<MetricsC
   if (!can(actor.role, "agents.manage")) return { outcome: "forbidden" };
   const today = toLocalIsoDate(now);
   const [trend, { items: tasks }, backlog] = await Promise.all([
-    getMetricTrend(METRIC),
+    getConversionTrend("payments", today),
     getTaskList({ status: "all", sort: "due", today }),
     getBacklog(),
   ]);
@@ -71,7 +70,7 @@ export async function runMetricsCheck(now: Date, actor: Actor): Promise<MetricsC
       title: describeDrop(drop),
       body: describeDetails(drop, hypothesis),
       taskId: suggestions[0]?.task.id ?? null,
-      dedupeKey: `metric_drop:${METRIC}:${drop.weekStart}`,
+      dedupeKey: `metric_drop:payment_conversion:${drop.weekStart}`,
     });
     if (notificationIds.length === 0) return { outcome: "drop", isNew: false, drop };
 

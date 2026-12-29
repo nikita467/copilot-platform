@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAssistant } from "@/modules/assistant/service";
 import { ASSISTANT_SCENARIOS } from "@/modules/assistant/types";
+import { shiftIsoDate } from "@/lib/date";
 import * as auditRepository from "@/modules/audit/repository";
 import * as metricsRepository from "@/modules/metrics/repository";
 import * as notificationsRepository from "@/modules/notifications/repository";
@@ -23,7 +24,7 @@ vi.mock("@/modules/team/repository");
 /** Функции, которые ассистенту можно вызвать. Всё остальное, в том числе новое, — запрещено. */
 const ALLOWED = [
   "selectAuditEventsSince",
-  "selectLatestMetricValues",
+  "selectLatestDailyConversion",
   "listTasksWithAssignee",
   "listTeamMembers",
 ];
@@ -39,10 +40,14 @@ const repositories = [
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(auditRepository.selectAuditEventsSince).mockResolvedValue([]);
-  vi.mocked(metricsRepository.selectLatestMetricValues).mockResolvedValue([
-    { value: 51, weekStart: "2026-12-07" },
-    { value: 62, weekStart: "2026-11-30" },
-  ]);
+  vi.mocked(metricsRepository.selectLatestDailyConversion).mockResolvedValue(
+    // Две полные недели: 62%, потом 51%.
+    Array.from({ length: 14 }, (_, index) => ({
+      day: shiftIsoDate("2026-11-30", index),
+      opened: 100,
+      succeeded: index < 7 ? 62 : 51,
+    })),
+  );
   vi.mocked(tasksRepository.listTasksWithAssignee).mockResolvedValue([]);
   vi.mocked(teamRepository.listTeamMembers).mockResolvedValue([]);
 });

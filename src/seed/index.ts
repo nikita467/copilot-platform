@@ -17,14 +17,14 @@ async function main() {
       notifications,
       proposals,
       agents,
-      metrics,
+      metricDays,
       aiServices,
       knowledgeEntries,
       knowledgeLinks,
       rooms,
     } = await seedDemoData(getDb(), new Date(), { demoPassword });
     console.log(
-      `Демо-данные «Кварта» загружены: ${users} пользователей, ${members} участников, ${tasks} задач, ${events} событий, уведомлений: ${notifications}, предложений: ${proposals}, агентов: ${agents}, значений метрик: ${metrics}, AI-сервисов: ${aiServices}, записей базы знаний: ${knowledgeEntries}, связей: ${knowledgeLinks}, комнат: ${rooms}.`,
+      `Демо-данные «Кварта» загружены: ${users} пользователей, ${members} участников, ${tasks} задач, ${events} событий, уведомлений: ${notifications}, предложений: ${proposals}, агентов: ${agents}, дней с метриками: ${metricDays}, AI-сервисов: ${aiServices}, записей базы знаний: ${knowledgeEntries}, связей: ${knowledgeLinks}, комнат: ${rooms}.`,
     );
   } finally {
     await closeDb();

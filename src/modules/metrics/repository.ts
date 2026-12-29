@@ -1,20 +1,31 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, lt } from "drizzle-orm";
 
 import { getDb } from "@/lib/db/client";
-import { metricValues } from "@/modules/metrics/schema";
-import type { MetricName, MetricPoint } from "@/modules/metrics/types";
+import { productDailyStats } from "@/modules/metrics/schema";
+import type { DailyConversion, MetricProduct } from "@/modules/metrics/types";
 
-// Запросы к таблице metric_values — только здесь. Удалённые (deleted_at) не возвращаются.
+// Запросы к таблицам метрик — только здесь. Удалённые (deleted_at) не возвращаются.
 
-/** Значения за последние недели, новые сверху. */
-export async function selectLatestMetricValues(
-  metric: MetricName,
+/** Последние `limit` дней с данными до дня `before` (сам он не входит), новые сверху. */
+export async function selectLatestDailyConversion(
+  product: MetricProduct,
+  before: string,
   limit: number,
-): Promise<MetricPoint[]> {
+): Promise<DailyConversion[]> {
   return getDb()
-    .select({ value: metricValues.value, weekStart: metricValues.weekStart })
-    .from(metricValues)
-    .where(and(eq(metricValues.metric, metric), isNull(metricValues.deletedAt)))
-    .orderBy(desc(metricValues.weekStart))
+    .select({
+      day: productDailyStats.day,
+      opened: productDailyStats.openedCount,
+      succeeded: productDailyStats.succeededCount,
+    })
+    .from(productDailyStats)
+    .where(
+      and(
+        eq(productDailyStats.product, product),
+        lt(productDailyStats.day, before),
+        isNull(productDailyStats.deletedAt),
+      ),
+    )
+    .orderBy(desc(productDailyStats.day))
     .limit(limit);
 }
