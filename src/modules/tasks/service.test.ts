@@ -172,6 +172,18 @@ describe("getTaskBoard", () => {
     ]);
     expect(board.columns[2].items[0].displayStatus).toBe("overdue");
   });
+
+  it("по исполнителю: только его задачи, колонок по-прежнему четыре, total — без фильтра", async () => {
+    vi.mocked(listTasksWithAssignee).mockResolvedValue([
+      row("Алины", { status: "review", assigneeId: "alina" }),
+      row("Артёма", { status: "review", assigneeId: "artem" }),
+      row("Ничья", { status: "todo", assigneeId: null }),
+    ]);
+    const board = await getTaskBoard({ sort: "due", today: "2026-12-05", assigneeId: "alina" });
+
+    expect(board.total).toBe(3);
+    expect(board.columns.map((c) => c.items.map((i) => i.title))).toEqual([[], [], ["Алины"], []]);
+  });
 });
 
 describe("getBacklog", () => {

@@ -11,7 +11,7 @@ export type TaskView = (typeof TASK_VIEWS)[number];
  * Параметры адреса /tasks?view=…&status=…&sort=…&assignee=…
  * Адрес может набрать кто угодно, поэтому любое неверное значение молча заменяется на значение
  * по умолчанию: страница не падает, а показывает все задачи списком по сроку.
- * assignee — id исполнителя (uuid): задачи одного человека. Сюда ведёт поиск в шапке.
+ * assignee — id исполнителя (uuid): задачи одного человека, в списке и на доске. Сюда ведёт поиск в шапке.
  */
 export const taskListQuerySchema = z.object({
   view: z.enum(TASK_VIEWS).catch("list"),
@@ -22,7 +22,7 @@ export const taskListQuerySchema = z.object({
 
 export type TaskListQuery = z.infer<typeof taskListQuerySchema>;
 
-/** Для ссылок исполнитель необязателен: на доске и в бэклоге его нет. */
+/** Для ссылок исполнитель необязателен: в бэклоге его нет. */
 type TaskListHrefInput = Omit<TaskListQuery, "assignee"> & { assignee?: string | null };
 
 export type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -40,7 +40,7 @@ export function isJustCreated(searchParams: RawSearchParams): boolean {
  * Адрес страницы с нужными параметрами; значения по умолчанию в адрес не пишем.
  * На доске фильтра по статусу нет (колонки и есть статусы), поэтому status туда не попадает.
  * В бэклоге нет ни фильтра, ни выбора порядка: там всегда «К выполнению» по RICE.
- * Фильтр по исполнителю есть только в списке.
+ * Фильтр по исполнителю есть в списке и на доске: при смене вида он сохраняется.
  */
 export function buildTaskListHref({ view, status, sort, assignee }: TaskListHrefInput): string {
   if (view === "backlog") return "/tasks?view=backlog";
@@ -48,7 +48,7 @@ export function buildTaskListHref({ view, status, sort, assignee }: TaskListHref
   if (view === "board") params.set("view", view);
   if (view === "list" && status !== "all") params.set("status", status);
   if (sort !== "due") params.set("sort", sort);
-  if (view === "list" && assignee) params.set("assignee", assignee);
+  if (assignee) params.set("assignee", assignee);
   const query = params.toString();
   return query ? `/tasks?${query}` : "/tasks";
 }

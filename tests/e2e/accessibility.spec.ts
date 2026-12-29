@@ -4,7 +4,7 @@ import { type Theme, THEME_STORAGE_KEY } from "@/lib/theme";
 import messages from "@/messages/ru.json";
 import { AGENT_IDS } from "@/seed/demo-agents";
 import { AI_SERVICE_IDS } from "@/seed/demo-ai-services";
-import { demoTaskId } from "@/seed/demo-data";
+import { demoTaskId, MEMBER_IDS } from "@/seed/demo-data";
 import { KNOWLEDGE_IDS } from "@/seed/demo-knowledge";
 import { ROOM_IDS } from "@/seed/demo-rooms";
 
@@ -19,6 +19,7 @@ const SCREENS = [
   "/dashboard/report",
   "/tasks",
   "/tasks?view=board",
+  `/tasks?view=board&assignee=${MEMBER_IDS.artem}`,
   "/tasks?view=backlog",
   `/tasks/${demoTaskId(1)}`,
   "/team",
@@ -50,7 +51,7 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
     });
 
     test("вход и все экраны без нарушений", async ({ page }) => {
-      // 20 экранов подряд: обычных 30 секунд на тест не хватит.
+      // Больше 20 экранов подряд: обычных 30 секунд на тест не хватит.
       test.setTimeout(180_000);
       await page.goto("/login");
       await expect(page.getByLabel(messages.Auth.email)).toBeVisible();

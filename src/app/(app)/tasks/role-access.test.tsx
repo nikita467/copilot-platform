@@ -58,11 +58,12 @@ const query = parseTaskListQuery({});
 const setRole = (canEdit: boolean) => vi.mocked(currentUserCan).mockResolvedValue(canEdit);
 const buttons = () => screen.queryAllByRole("button").map((button) => button.textContent);
 
-function mockBoard(items: TaskListItem[]) {
+function mockBoard(items: TaskListItem[], total = items.length) {
   vi.mocked(loadTaskBoard).mockResolvedValue({
     columns: TASK_STATUSES.map((status) => ({ status, items: status === "todo" ? items : [] })),
-    total: items.length,
-    query,
+    total,
+    query: parseTaskListQuery({ view: "board" }),
+    assignees: [{ id: "a1", fullName: "Алина" }],
     today: "2026-12-22",
   });
 }
@@ -93,6 +94,20 @@ describe("доска", () => {
     // Доску по-прежнему можно листать с клавиатуры.
     const region = screen.getByRole("region", { name: messages.TaskBoard.region });
     expect(region.tabIndex).toBe(0);
+  });
+
+  it("у исполнителя нет задач — подсказка и сброс вместо пустых колонок, фильтр на месте", async () => {
+    setRole(false);
+    mockBoard([], 5);
+    render(await TaskBoardSection({ params: {} }));
+    const t = messages.TasksPage;
+    expect(screen.getByText(t.emptyBoardTitle)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Показано 0 из 5");
+    expect(screen.getByRole("link", { name: t.resetFilter }).getAttribute("href")).toBe(
+      "/tasks?view=board",
+    );
+    expect(screen.getByRole("navigation", { name: t.assigneeFilterLabel })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: messages.TaskBoard.region })).toBeNull();
   });
 });
 

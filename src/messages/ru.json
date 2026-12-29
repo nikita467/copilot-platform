@@ -98,8 +98,11 @@
     "viewBoard": "Доска",
     "viewBacklog": "Бэклог",
     "assigneeFilter": "Исполнитель:",
+    "assigneeFilterLabel": "Фильтр по исполнителю",
     "assigneeReset": "Сбросить фильтр «{name}»",
-    "emptyAssigneeTitle": "У этого человека нет задач с этим статусом"
+    "emptyAssigneeTitle": "У этого человека нет задач с этим статусом",
+    "emptyBoardTitle": "У этого человека нет задач",
+    "emptyBoardDescription": "Выберите другого исполнителя или посмотрите все задачи."
   },
   "Search": {
     "label": "Поиск задач и людей",
