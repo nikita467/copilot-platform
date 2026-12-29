@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { getWeekStart } from "@/lib/date";
-import { METRIC_PRODUCTS, type MetricProduct } from "@/modules/metrics/types";
+import { calculateProductMetrics } from "@/modules/metrics/product-metrics";
+import {
+  METRIC_PRODUCTS,
+  type MetricProduct,
+  type ProductMetricKey,
+} from "@/modules/metrics/types";
 import { toWeeklyConversion } from "@/modules/metrics/weekly-conversion";
 import {
   buildProductMetricRows,
@@ -77,5 +82,50 @@ describe("демо-метрики продуктов", () => {
       )?.openedCount;
     expect(at(0)).toBe(0);
     expect(at(12)).toBe(5700);
+  });
+});
+
+/** Значения метрики за последние восемь недель, как на дашборде: по семь полных дней до вчера. */
+function lastWeeks(now: Date, product: MetricProduct, key: ProductMetricKey): number[] {
+  const days = buildProductMetricRows(now)
+    .days.filter((row) => row.product === product)
+    .slice(0, -1);
+  return Array.from({ length: 8 }, (_, week) => {
+    const rows = days.slice(days.length - 7 * (week + 1), days.length - 7 * week);
+    const sum = (pick: (row: (typeof rows)[number]) => number) =>
+      rows.reduce((total, row) => total + pick(row), 0);
+    const totals = {
+      days: 7,
+      opened: sum((row) => row.openedCount),
+      submitted: sum((row) => row.submittedCount),
+      succeeded: sum((row) => row.succeededCount),
+      amountRub: sum((row) => row.amountRub),
+      refunded: sum((row) => row.refundedCount ?? 0),
+      fastCredited: sum((row) => row.fastCreditedCount ?? 0),
+    };
+    return (
+      calculateProductMetrics(product, totals, null).find((metric) => metric.key === key)?.value ??
+      NaN
+    );
+  });
+}
+
+describe("недели отличаются друг от друга, но немного", () => {
+  // Своя граница на каждую метрику: дальше неё колебание уже не выглядело бы обычным.
+  it.each<[MetricProduct, ProductMetricKey, number, number]>([
+    ["payments", "failed", 3.6, 4.4],
+    ["payments", "refunded", 1, 1.4],
+    ["payments", "averageAmount", 1813, 1887],
+    ["transfers", "failed", 2.6, 3.4],
+    ["transfers", "fastCredited", 93, 95],
+    ["transfers", "averageAmount", 4214, 4386],
+  ])("%s, %s", (product, key, min, max) => {
+    // Любой день недели: от него зависит, как семь дней до вчера ложатся на календарные недели.
+    for (let date = 14; date <= 20; date++) {
+      const values = lastWeeks(new Date(2026, 11, date, 12), product, key);
+      expect(new Set(values).size, `${date} декабря: ${values}`).toBeGreaterThanOrEqual(3);
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(min);
+      expect(Math.max(...values)).toBeLessThanOrEqual(max);
+    }
   });
 });
