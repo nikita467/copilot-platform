@@ -9,6 +9,7 @@ export const AI_SERVICE_KEYS = [
   "release_risks",
   "weekly_report_draft",
   "feedback_clustering",
+  "anomaly_explanation",
 ] as const;
 export type AiServiceKey = (typeof AI_SERVICE_KEYS)[number];
 
@@ -18,7 +19,7 @@ export type AiServiceCategory = (typeof AI_SERVICE_CATEGORIES)[number];
 export const AI_SERVICE_STATUSES = ["enabled", "disabled"] as const;
 export type AiServiceStatus = (typeof AI_SERVICE_STATUSES)[number];
 
-/** demo — готовая заготовка, live — настоящий ответ модели. */
+/** demo — готовая заготовка или расчёт по правилам, без ИИ; live — настоящий ответ модели. */
 export const AI_RUN_MODES = ["demo", "live"] as const;
 export type AiRunMode = (typeof AI_RUN_MODES)[number];
 
@@ -33,6 +34,8 @@ export type AiServiceResult = {
   sections: { title: string; items: string[] }[];
   /** Задача, которую сервис предлагает завести. Создаст её только человек, через обычную форму. */
   suggestedTask?: { title: string };
+  /** Откуда взят ответ, если это не готовый пример. */
+  note?: string;
 };
 
 export type AiService = {

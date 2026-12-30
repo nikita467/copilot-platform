@@ -14,10 +14,11 @@ type AnomalyBannerProps = {
   anomalies: MetricCheck[];
   /** Куда ведёт кнопка — передаёт страница, чтобы компонент не знал про маршруты. */
   href: string;
+  linkText: string;
 };
 
 /** Предупреждение, что метрика хуже своего обычного уровня (ADR 0020). */
-export function AnomalyBanner({ anomalies, href }: AnomalyBannerProps) {
+export function AnomalyBanner({ anomalies, href, linkText }: AnomalyBannerProps) {
   if (anomalies.length === 0) return null;
   return (
     <section
@@ -54,7 +55,7 @@ export function AnomalyBanner({ anomalies, href }: AnomalyBannerProps) {
           className: "shrink-0 border-warning bg-card dark:border-warning dark:bg-card",
         })}
       >
-        {t.open}
+        {linkText}
       </Link>
     </section>
   );

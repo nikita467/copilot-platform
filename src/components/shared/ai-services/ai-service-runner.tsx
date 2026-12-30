@@ -5,7 +5,8 @@ import { useId, useRef, useState } from "react";
 
 import { runAiServiceAction } from "@/app/(app)/ai-services/actions";
 import type { RunAiServiceState } from "@/app/(app)/ai-services/run-state";
-import { RunModeBadge } from "@/components/shared/ai-services/run-mode-badge";
+import { AiServiceProposals } from "@/components/shared/ai-services/ai-service-proposals";
+import { AiServiceResultText } from "@/components/shared/ai-services/ai-service-result";
 import { ErrorState } from "@/components/shared/error-state";
 import { CardSkeleton } from "@/components/shared/skeletons";
 import { NewTaskButton } from "@/components/shared/tasks/new-task/new-task-button";
@@ -13,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { fillTemplate } from "@/lib/fill-template";
 import { cn } from "@/lib/utils";
 import messages from "@/messages/ru.json";
-import type { AiServiceResult } from "@/modules/ai-services/types";
 
 const t = messages.AiServices;
 
@@ -39,7 +39,8 @@ export function AiServiceRunner({ serviceId, name, disabledReason }: AiServiceRu
 
   // Сервис могли выключить, пока страница открыта: тогда причину приносит ответ сервера.
   const reason = state.status === "disabled" ? state.reason : disabledReason;
-  const result = state.status === "done" ? state.result : null;
+  const done = state.status === "done" ? state : null;
+  const result = done?.result;
 
   async function handleRun() {
     if (isRunning.current || disabledReason !== null) return;
@@ -95,50 +96,21 @@ export function AiServiceRunner({ serviceId, name, disabledReason }: AiServiceRu
           onRetry={handleRetry}
         />
       )}
+      {/* Ответ — на синей подложке (правило проекта). */}
       <div
         className={cn(
           result && "flex flex-col gap-4 rounded-xl border border-info/30 bg-info/10 p-6",
         )}
       >
-        {/* Область тоже есть всегда. Кнопка создания задачи — снаружи: её зачитывать не нужно. */}
-        <div aria-live="polite">{result && <Result result={result} />}</div>
+        {/* Область тоже есть всегда. Кнопки — снаружи: их зачитывать не нужно. */}
+        <div aria-live="polite">{result && <AiServiceResultText result={result} />}</div>
+        {done && <AiServiceProposals proposals={done.proposals} note={done.proposalsNote} />}
         {result?.suggestedTask && (
           <div>
             <NewTaskButton label={t.createTask} initialTitle={result.suggestedTask.title} />
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-/** Ответ на синей подложке (правило проекта). Весь текст выводится как есть, без HTML. */
-function Result({ result }: { result: AiServiceResult }) {
-  return (
-    <div className="flex flex-col gap-4 text-foreground">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-base font-semibold">{t.result}</h2>
-        <RunModeBadge mode={result.mode} />
-      </div>
-      {result.mode === "demo" && <p>{t.demoNote}</p>}
-      <p className="font-medium break-words text-heading">{result.summary}</p>
-      {result.sections.map((section) => (
-        <div key={section.title} className="flex flex-col gap-2">
-          <h3 className="font-medium">{section.title}</h3>
-          <ul className="flex list-disc flex-col gap-1 pl-5">
-            {section.items.map((item) => (
-              <li key={item} className="break-words">
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-      {result.suggestedTask && (
-        <p className="break-words">
-          {fillTemplate(t.suggestion, { title: result.suggestedTask.title })}
-        </p>
-      )}
     </div>
   );
 }

@@ -1,11 +1,17 @@
+import { withTransaction } from "@/lib/db/client";
 import { DEMO_DISCUSSION } from "@/modules/ai-services/demo-discussion";
-import { findAiService, listAiServices } from "@/modules/ai-services/repository";
+import {
+  findAiService,
+  findEnabledAiServiceId,
+  listAiServices,
+} from "@/modules/ai-services/repository";
 import { type AiServiceRunner, getAiServiceRunner } from "@/modules/ai-services/runner";
 import type { AiServiceRow } from "@/modules/ai-services/schema";
 import type {
   AiService,
   AiServiceCard,
   AiServiceCategory,
+  AiServiceKey,
   AiServiceListItem,
   AiServiceResult,
   AiServiceRun,
@@ -17,9 +23,10 @@ import {
 } from "@/modules/audit/service";
 import type { AuditEvent } from "@/modules/audit/types";
 import { can, type Actor } from "@/modules/auth/permissions";
+import { saveSuggestionsInTransaction, type SavedSuggestions } from "@/modules/proposals/service";
 
 // Сервис показывает и предлагает, а данные проекта не меняет (ADR 0006). В журнал пишется
-// только сам запуск. Права (ADR 0012): смотрят все роли, запускают владелец и участник.
+// только сам запуск, а предложения ждут решения человека (ADR 0005). Права (ADR 0012): смотрят все роли, запускают владелец и участник.
 
 const NO_RUNS = { runs: 0, lastRunAt: null };
 
@@ -68,17 +75,23 @@ export async function getAiServiceCard(id: string): Promise<AiServiceCard | null
   };
 }
 
+/** id сервиса, чтобы сослаться на него с другого экрана. null — его нет или он выключен. */
+export async function getEnabledAiServiceId(key: AiServiceKey): Promise<string | null> {
+  return (await findEnabledAiServiceId(key)) ?? null;
+}
+
 export type RunAiServiceResult =
   | { outcome: "forbidden" }
   | { outcome: "not_found" }
   | { outcome: "disabled"; reason: string }
-  | { outcome: "done"; result: AiServiceResult };
+  | ({ outcome: "done"; result: AiServiceResult } & SavedSuggestions);
 
 /**
  * Запускает сервис от имени человека. Выключенный не выполняется и возвращает причину.
  * Запуск попадает в журнал, только если ответ получен. Если журнал не записался — это ошибка,
  * и результат не показываем: иначе счётчик разошёлся бы с тем, что видел человек.
- * Модель может отвечать долго, поэтому транзакции здесь нет: пишется одно событие.
+ * Модель может отвечать долго, поэтому транзакция начинается после ответа: в ней запуск
+ * и предложения. Предложения сохраняются, только если роль может их решать.
  */
 export async function runAiService(
   id: string,
@@ -92,15 +105,26 @@ export async function runAiService(
     return { outcome: "disabled", reason: service.disabledReason ?? "" };
   }
 
-  const result = await runner.run({ key: service.key, now: new Date(), memberId });
-  await recordAuditEvent({
-    actorType: "human",
-    actorMemberId: memberId,
-    action: "run",
-    entityType: "ai_service",
-    entityId: id,
-    before: null,
-    after: { mode: result.mode },
+  const { suggestions = [], ...result } = await runner.run({
+    key: service.key,
+    now: new Date(),
+    memberId,
   });
-  return { outcome: "done", result };
+  const allowed = can(role, "proposals.decide") ? suggestions : [];
+  const saved = await withTransaction(async (tx) => {
+    await recordAuditEvent(
+      {
+        actorType: "human",
+        actorMemberId: memberId,
+        action: "run",
+        entityType: "ai_service",
+        entityId: id,
+        before: null,
+        after: { mode: result.mode },
+      },
+      tx,
+    );
+    return saveSuggestionsInTransaction(tx, allowed, memberId);
+  });
+  return { outcome: "done", result, ...saved };
 }

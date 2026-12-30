@@ -4,13 +4,20 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "@/lib/db/client";
 import { loadLocalEnv } from "@/lib/db/load-env";
 import { aiServices } from "@/modules/ai-services/schema";
-import { getAiServiceCard, getAiServices, runAiService } from "@/modules/ai-services/service";
+import {
+  getAiServiceCard,
+  getAiServices,
+  getEnabledAiServiceId,
+  runAiService,
+} from "@/modules/ai-services/service";
 import type { Actor } from "@/modules/auth/permissions";
 import { auditLog } from "@/modules/audit/schema";
 import { assistantProposals } from "@/modules/proposals/schema";
+import { confirmProposal } from "@/modules/proposals/service";
 import { tasks } from "@/modules/tasks/schema";
 import { AI_SERVICE_IDS, DEMO_SERVICE_RUNS } from "@/seed/demo-ai-services";
-import { MEMBER_IDS } from "@/seed/demo-data";
+import { demoTaskId, MEMBER_IDS } from "@/seed/demo-data";
+import { DEMO_PROPOSALS } from "@/seed/demo-proposals";
 import { seedDemoDataForTests } from "@/seed/test-seed";
 
 // Работает с настоящей базой: pnpm test:db. Перезаписывает демо-данные, как pnpm db:seed.
@@ -48,16 +55,20 @@ afterAll(async () => {
 describe("AI-сервисы с настоящей базой", () => {
   it("каталог: счётчики из журнала, фильтр по категории", async () => {
     const { items, total } = await getAiServices(null);
-    expect(total).toBe(4);
+    expect(total).toBe(5);
     expect(Object.fromEntries(items.map(({ id, runs }) => [id, runs]))).toEqual({
       [AI_SERVICE_IDS.summary]: 2,
       [AI_SERVICE_IDS.risks]: 0,
       [AI_SERVICE_IDS.report]: 1,
       [AI_SERVICE_IDS.feedback]: 0,
+      [AI_SERVICE_IDS.anomaly]: 0,
     });
     const analytics = await getAiServices("analytics");
-    expect(analytics.items.map(({ id }) => id)).toEqual([AI_SERVICE_IDS.risks]);
-    expect(analytics.total).toBe(4);
+    expect(analytics.items.map(({ id }) => id)).toEqual([
+      AI_SERVICE_IDS.anomaly,
+      AI_SERVICE_IDS.risks,
+    ]);
+    expect(analytics.total).toBe(5);
   });
 
   it("запуск: +1 к счётчику и строка сверху истории, задачи и предложения не меняются", async () => {
@@ -79,6 +90,55 @@ describe("AI-сервисы с настоящей базой", () => {
     ]);
     expect(await runsOf(AI_SERVICE_IDS.report)).toBe(1);
     expect(await snapshot()).toEqual(before);
+  });
+
+  describe("объяснение аномалии", () => {
+    const readAll = async () => ({
+      tasks: await getDb().select().from(tasks).orderBy(tasks.id),
+      proposals: await getDb().select().from(assistantProposals).orderBy(assistantProposals.id),
+    });
+
+    it("находит шаг с потерей и предлагает то же, что планировщик, без дубля", async () => {
+      const before = await readAll();
+      const run = await runAiService(AI_SERVICE_IDS.anomaly, MEMBER);
+      if (run.outcome !== "done") throw new Error(run.outcome);
+
+      expect(run.result.summary).toContain("Платежи, конверсия");
+      expect(run.result.summary).toContain("до отправки");
+      expect(run.result.sections[1].items[0]).toContain("Баг с историей переводов");
+      // Такое предложение уже ждёт решения: берётся оно же, с тем же текстом.
+      const [{ id, title, reason }] = DEMO_PROPOSALS;
+      expect(run.proposals).toMatchObject([{ id, title, reason, status: "pending" }]);
+
+      const after = await readAll();
+      expect(after.tasks).toEqual(before.tasks);
+      expect(after.proposals).toHaveLength(before.proposals.length);
+      expect(await runsOf(AI_SERVICE_IDS.anomaly)).toBe(1);
+    });
+
+    it("задача меняется только после подтверждения", async () => {
+      const run = await runAiService(AI_SERVICE_IDS.anomaly, MEMBER);
+      if (run.outcome !== "done") throw new Error(run.outcome);
+      const assignee = async () =>
+        (await readAll()).tasks.find(({ id }) => id === demoTaskId(5))?.assigneeId;
+      expect(await assignee()).toBe(MEMBER_IDS.artem);
+      expect(await confirmProposal(run.proposals[0].id, MEMBER)).toMatchObject({
+        status: "confirmed",
+      });
+      expect(await assignee()).toBe(MEMBER_IDS.nikita);
+    });
+
+    it("наблюдателю отказ: ни запуска, ни изменений в предложениях", async () => {
+      const before = await readAll();
+      expect(await runAiService(AI_SERVICE_IDS.anomaly, VIEWER)).toEqual({ outcome: "forbidden" });
+      expect(await readAll()).toEqual(before);
+      expect(await runsOf(AI_SERVICE_IDS.anomaly)).toBe(0);
+    });
+
+    it("ссылка для баннера есть, только пока сервис включён", async () => {
+      expect(await getEnabledAiServiceId("anomaly_explanation")).toBe(AI_SERVICE_IDS.anomaly);
+      expect(await getEnabledAiServiceId("feedback_clustering")).toBeNull();
+    });
   });
 
   it("наблюдателю отказ: в журнале ничего", async () => {
@@ -114,7 +174,7 @@ describe("AI-сервисы с настоящей базой", () => {
       .update(aiServices)
       .set({ deletedAt: new Date() })
       .where(eq(aiServices.id, AI_SERVICE_IDS.risks));
-    expect((await getAiServices(null)).total).toBe(3);
+    expect((await getAiServices(null)).total).toBe(4);
     expect(await getAiServiceCard(AI_SERVICE_IDS.risks)).toBeNull();
     expect(await runAiService(AI_SERVICE_IDS.risks, OWNER)).toEqual({
       outcome: "not_found",

@@ -1,10 +1,14 @@
+import { runAnomalyExplanation } from "@/modules/ai-services/anomaly-explanation";
 import type { AiServiceRunner } from "@/modules/ai-services/runner";
 import type { AiServiceKey, AiServiceResult } from "@/modules/ai-services/types";
 
 // Готовые результаты вместо модели. Это содержимое демо, а не надписи интерфейса,
 // поэтому лежит здесь, а не в словаре.
 
-const DEMO_RESULTS: Record<AiServiceKey, Omit<AiServiceResult, "mode">> = {
+const DEMO_RESULTS: Record<
+  Exclude<AiServiceKey, "anomaly_explanation">,
+  Omit<AiServiceResult, "mode">
+> = {
   discussion_summary: {
     summary: "Команда решила сначала упростить экран оплаты, а автозаполнение карты оценить позже.",
     sections: [
@@ -73,9 +77,13 @@ const DEMO_RESULTS: Record<AiServiceKey, Omit<AiServiceResult, "mode">> = {
   },
 };
 
-/** Запуск-заготовка: ничего не читает и всегда отдаёт один и тот же текст с пометкой demo. */
+/**
+ * Запуск без ИИ, всегда с пометкой demo. Объяснение аномалии считается по данным проекта,
+ * остальные сервисы ничего не читают и отдают один и тот же текст.
+ */
 export const demoRunner: AiServiceRunner = {
-  async run({ key }) {
+  async run({ key, now }) {
+    if (key === "anomaly_explanation") return runAnomalyExplanation(now);
     return { mode: "demo", ...DEMO_RESULTS[key] };
   },
 };

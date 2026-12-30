@@ -38,6 +38,24 @@ export type MetricCheck = {
   isAnomaly: boolean;
 };
 
+/** Шаги воронки: открыли экран → отправили операцию → она прошла. */
+export type FunnelStep = "submitted" | "succeeded";
+
+/** Где потеря (ADR 0021). Доли — в процентах от предыдущего шага. */
+export type FunnelLoss = {
+  steps: {
+    step: FunnelStep;
+    value: number;
+    usual: number;
+    /** Сколько пунктов конверсии потеряно на этом шаге. Меньше нуля — шаг стал лучше. */
+    lost: number;
+  }[];
+  /** Шаг с самой большой потерей. */
+  main: FunnelStep;
+};
+
+export type ExplainedAnomaly = { check: MetricCheck; funnel: FunnelLoss | null };
+
 /** Суммы за период. `days` — за сколько дней есть данные. */
 export type PeriodTotals = {
   days: number;
