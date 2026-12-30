@@ -1,4 +1,4 @@
-import { and, eq, notInArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray, or } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDb, getDb } from "@/lib/db/client";
@@ -18,6 +18,7 @@ import { tasks } from "@/modules/tasks/schema";
 import { AI_SERVICE_IDS, DEMO_SERVICE_RUNS } from "@/seed/demo-ai-services";
 import { demoTaskId, MEMBER_IDS } from "@/seed/demo-data";
 import { DEMO_PROPOSALS } from "@/seed/demo-proposals";
+import { buildEventRows } from "@/seed/seed";
 import { seedDemoDataForTests } from "@/seed/test-seed";
 
 // Работает с настоящей базой: pnpm test:db. Перезаписывает демо-данные, как pnpm db:seed.
@@ -28,17 +29,21 @@ const OWNER: Actor = { memberId: MEMBER_IDS.nikita, role: "owner" };
 const MEMBER: Actor = { memberId: MEMBER_IDS.artem, role: "member" };
 const VIEWER: Actor = { memberId: MEMBER_IDS.denis, role: "viewer" };
 
-/** Убирает запуски, сделанные тестами: seed их нарочно не трогает. */
+const DEMO_EVENT_IDS = [...DEMO_SERVICE_RUNS, ...buildEventRows(new Date())].flatMap(
+  ({ id }) => id ?? [],
+);
+
+/** Убирает записи журнала, сделанные тестами: запуски и решение по предложению. Seed их не трогает. */
 async function reset() {
   await getDb()
     .delete(auditLog)
     .where(
       and(
-        eq(auditLog.entityType, "ai_service"),
-        notInArray(
-          auditLog.id,
-          DEMO_SERVICE_RUNS.map(({ id }) => id),
+        or(
+          eq(auditLog.entityType, "ai_service"),
+          inArray(auditLog.entityId, [demoTaskId(5), DEMO_PROPOSALS[0].id]),
         ),
+        notInArray(auditLog.id, DEMO_EVENT_IDS),
       ),
     );
   await seedDemoDataForTests(getDb(), new Date());

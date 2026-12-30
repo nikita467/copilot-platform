@@ -1,12 +1,15 @@
 import { asc } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
+import { toLocalIsoDate } from "@/lib/date";
 import { closeDb, getDb } from "@/lib/db/client";
 import { loadLocalEnv } from "@/lib/db/load-env";
+import { formatNumber } from "@/lib/format";
 import { getAssistant } from "@/modules/assistant/service";
 import { ASSISTANT_SCENARIOS } from "@/modules/assistant/types";
 import { auditLog } from "@/modules/audit/schema";
 import { productDailyStats, productMonthlyAudience } from "@/modules/metrics/schema";
+import { getMetricChecks } from "@/modules/metrics/service";
 import { notifications } from "@/modules/notifications/schema";
 import { assistantProposals } from "@/modules/proposals/schema";
 import { tasks } from "@/modules/tasks/schema";
@@ -62,7 +65,13 @@ it("ответы считаются по данным из базы", async () =
   expect(overdue.sections[0].items.map((item) => item.task?.id)).toContain(demoTaskId(6));
 
   const conversion = await getAssistant().answer("conversion_drop", context);
-  expect(conversion.summary).toContain("51% вместо обычных");
+  // Конверсия дня зависит от дня недели, поэтому число берём из метрик, а не пишем здесь.
+  const checks = await getMetricChecks(toLocalIsoDate(context.now));
+  const drop = checks.find(({ product, key }) => product === "payments" && key === "conversion");
+  expect(drop).toMatchObject({ isAnomaly: true, usual: expect.any(Number) });
+  expect(conversion.summary).toContain(
+    `${formatNumber(drop!.value)}% вместо обычных ${formatNumber(drop!.usual)}%`,
+  );
   expect(conversion.suggestions[0]).toMatchObject({ task: { id: demoTaskId(6) }, toImpact: 2 });
 
   const overload = await getAssistant().answer("overload", context);
