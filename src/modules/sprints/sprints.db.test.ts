@@ -15,6 +15,7 @@ import {
   closeSprint,
   createSprint,
   getSprintCandidates,
+  getSprintDayView,
   getSprintList,
   getSprintView,
   getTaskSprint,
@@ -127,6 +128,59 @@ describe("чтение", () => {
     expect(await getTaskSprint(demoTaskId(111))).toEqual({ id: CURRENT, title: "Спринт 25" });
     expect(await getTaskSprint(demoTaskId(107))).toEqual({ id: CLOSED, title: "Спринт 24" });
     expect(await getTaskSprint(demoTaskId(5))).toBeNull();
+  });
+});
+
+describe("день спринта", () => {
+  const tasksOf = async (name: string, day: string | null = null, id = CURRENT) =>
+    (await getSprintDayView(id, day, today()))?.people.find((person) => person.name === name)
+      ?.tasks;
+
+  it("смена статуса через сервис видна сегодня, у исполнителя", async () => {
+    expect(await tasksOf("Артём")).not.toContainEqual(
+      expect.objectContaining({ taskId: IN_CURRENT }),
+    );
+    await changeTaskStatus(IN_CURRENT, "in_progress", OWNER);
+    expect(await tasksOf("Артём")).toContainEqual(
+      expect.objectContaining({
+        taskId: IN_CURRENT,
+        status: "in_progress",
+        events: [expect.objectContaining({ type: "status", status: "in_progress" })],
+      }),
+    );
+  });
+
+  it("убранная сегодня задача остаётся в сегодняшнем дне", async () => {
+    await removeSprintTask(CURRENT, IN_CURRENT, MEMBER);
+    expect(await tasksOf("Артём")).toContainEqual(
+      expect.objectContaining({
+        taskId: IN_CURRENT,
+        events: [expect.objectContaining({ type: "removed" })],
+      }),
+    );
+  });
+
+  it("закрытый: по умолчанию день закрытия, недоделанная ещё в работе", async () => {
+    const day = await getSprintDayView(CLOSED, null, today());
+    const { closedAt, endDate } = (await view(CLOSED)) ?? {};
+    expect(day).toMatchObject({ kind: "past", date: toLocalIsoDate(new Date(closedAt!)) });
+    expect(await tasksOf("Денис", null, CLOSED)).toMatchObject([
+      { taskId: demoTaskId(111), status: "in_progress" },
+    ]);
+    expect(await getSprintDayView(CLOSED, endDate!, today())).toMatchObject({
+      kind: "closed",
+      people: [],
+    });
+  });
+
+  it("пустой спринт — без людей, неизвестный — null", async () => {
+    const id = await createFuture();
+    expect(await getSprintDayView(id, null, today())).toMatchObject({
+      date: FUTURE.startDate,
+      kind: "future",
+      people: [],
+    });
+    expect(await getSprintDayView(randomUUID(), null, today())).toBeNull();
   });
 });
 

@@ -10,21 +10,25 @@ export type TaskChange = { entityId: string; createdAt: Date; before: AuditField
 
 export type TaskFacts = { status: TaskStatus; estimateHours: number | null };
 
-const isStatus = (value: unknown): value is TaskStatus =>
+export const isStatus = (value: unknown): value is TaskStatus =>
   (TASK_STATUSES as readonly unknown[]).includes(value);
 
 /**
- * Статус и оценка задачи в момент `at`. Берём нынешние и откатываем изменения, сделанные позже:
- * в самом раннем из них записано, что было до него. `changes` — в любом порядке, только этой задачи.
+ * Чему поле было равно в момент `at`: в самом раннем изменении после него записано, что было до.
+ * undefined — с тех пор поле не меняли. `changes` — в любом порядке, только этой задачи.
+ */
+export function getValueBefore(changes: TaskChange[], key: string, at: Date): unknown {
+  return changes
+    .filter(({ createdAt, before }) => createdAt > at && before !== null && key in before)
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0]?.before?.[key];
+}
+
+/**
+ * Статус и оценка задачи в момент `at`. Берём нынешние и откатываем изменения, сделанные позже.
  */
 export function getFactsAt(current: TaskFacts, changes: TaskChange[], at: Date): TaskFacts {
-  const later = changes
-    .filter(({ createdAt }) => createdAt > at)
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  const firstBefore = (key: string) =>
-    later.find(({ before }) => before !== null && key in before)?.before?.[key];
-  const status = firstBefore("status");
-  const hours = firstBefore("estimateHours");
+  const status = getValueBefore(changes, "status", at);
+  const hours = getValueBefore(changes, "estimateHours", at);
   return {
     status: isStatus(status) ? status : current.status,
     // null в журнале — оценки тогда не было; undefined — её с тех пор не меняли.

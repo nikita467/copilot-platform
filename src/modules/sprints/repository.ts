@@ -52,6 +52,23 @@ export async function listSprintTasks(sprintIds: string[]): Promise<SprintTaskWi
     .orderBy(asc(sprintTasks.addedAt), asc(tasks.title));
 }
 
+/** Все задачи спринта вместе с убранными: по ним видно, что было в нём в любой день. */
+export async function listSprintTaskHistory(
+  sprintId: string,
+): Promise<{ link: SprintTaskRow; task: Task }[]> {
+  return getDb()
+    .select({ link: sprintTasks, task: tasks })
+    .from(sprintTasks)
+    .innerJoin(tasks, eq(sprintTasks.taskId, tasks.id))
+    .where(
+      and(
+        eq(sprintTasks.sprintId, sprintId),
+        isNull(sprintTasks.deletedAt),
+        isNull(tasks.deletedAt),
+      ),
+    );
+}
+
 export type RemovedTaskRow = {
   id: string;
   taskId: string;

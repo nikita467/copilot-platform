@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import { toLocalIsoDate } from "@/lib/date";
 import type { StatusChange } from "@/modules/audit/types";
 import { calculateDelivery } from "@/modules/delivery/calculate";
-import { getReportStart } from "@/modules/reports/weekly-activity";
+import { getReportStart, groupByEvents } from "@/modules/reports/weekly-activity";
 import { DEMO_TASKS } from "@/seed/demo-data";
 import { DEMO_EVENTS } from "@/seed/demo-events";
 import { buildHistoryRows } from "@/seed/demo-history";
+import { buildEventRows } from "@/seed/seed";
 
 /** Каждый день недели и раннее утро понедельника: метрики не должны зависеть от дня запуска. */
 const RUNS = [
@@ -48,5 +49,42 @@ describe("выдуманная история «Кварты»", () => {
   it.each(RUNS)("не попадает в недельный отчёт: %s", (now) => {
     const since = getReportStart(now).getTime();
     for (const { at } of toChanges(now)) expect(at.getTime()).toBeLessThan(since);
+  });
+});
+
+/** События о начале работы над текущими задачами: нужны только вкладке спринта «По дням». */
+const START_EVENTS = [9, 10, 11, 12, 13].map(
+  (n) => `c0000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+);
+
+describe.each(RUNS)("события о начале работы ничего не меняют, seed запущен %s", (now) => {
+  const history = buildHistoryRows(now);
+  const all = buildEventRows(now, DEMO_EVENTS);
+  const before = all.filter(({ id }) => !START_EVENTS.includes(String(id)));
+  const items = [...DEMO_TASKS, ...history.tasks].map(({ id, status, estimateHours }) => ({
+    id: String(id),
+    status: status ?? "todo",
+    estimateHours: estimateHours ?? null,
+  }));
+
+  it("темп команды и прогноз", () => {
+    const measure = (events: typeof all) => {
+      const changes = [...history.events, ...events]
+        .flatMap(({ entityId, after, createdAt }) =>
+          after?.status ? [{ entityId, status: String(after.status), at: createdAt as Date }] : [],
+        )
+        .sort((a, b) => a.at.getTime() - b.at.getTime());
+      return calculateDelivery(items, changes, toLocalIsoDate(now));
+    };
+    expect(all.length - before.length).toBe(START_EVENTS.length);
+    expect(measure(all)).toEqual(measure(before));
+  });
+
+  it("недельный отчёт и ответ ассистента", () => {
+    const report = (events: typeof all) => {
+      const recent = events.filter(({ createdAt }) => (createdAt as Date) >= getReportStart(now));
+      return groupByEvents(items as never, recent as never);
+    };
+    expect(report(all)).toEqual(report(before));
   });
 });
