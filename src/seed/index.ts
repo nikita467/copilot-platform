@@ -22,9 +22,10 @@ async function main() {
       knowledgeEntries,
       knowledgeLinks,
       rooms,
+      sprints,
     } = await seedDemoData(getDb(), new Date(), { demoPassword });
     console.log(
-      `Демо-данные «Кварта» загружены: ${users} пользователей, ${members} участников, ${tasks} задач, ${events} событий, уведомлений: ${notifications}, предложений: ${proposals}, агентов: ${agents}, дней с метриками: ${metricDays}, AI-сервисов: ${aiServices}, записей базы знаний: ${knowledgeEntries}, связей: ${knowledgeLinks}, комнат: ${rooms}.`,
+      `Демо-данные «Кварта» загружены: ${users} пользователей, ${members} участников, ${tasks} задач, ${events} событий, уведомлений: ${notifications}, предложений: ${proposals}, агентов: ${agents}, дней с метриками: ${metricDays}, AI-сервисов: ${aiServices}, записей базы знаний: ${knowledgeEntries}, связей: ${knowledgeLinks}, комнат: ${rooms}, спринтов: ${sprints}.`,
     );
   } finally {
     await closeDb();

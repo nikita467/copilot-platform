@@ -9,6 +9,7 @@ export * from "@/modules/metrics/schema";
 export * from "@/modules/notifications/schema";
 export * from "@/modules/proposals/schema";
 export * from "@/modules/rooms/schema";
+export * from "@/modules/sprints/schema";
 export * from "@/modules/tasks/schema";
 export * from "@/modules/team/schema";
 export * from "@/modules/users/schema";

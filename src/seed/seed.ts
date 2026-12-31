@@ -17,6 +17,7 @@ import {
 } from "@/seed/demo-product-metrics";
 import { DEMO_PROPOSALS } from "@/seed/demo-proposals";
 import { buildRoomRows, ROOM_IDS } from "@/seed/demo-rooms";
+import { buildSprintRows, SPRINT_IDS } from "@/seed/demo-sprints";
 import { DEMO_USERS } from "@/seed/demo-users";
 import {
   deleteDemoRows,
@@ -26,6 +27,7 @@ import {
   insertProductMetrics,
   insertProposals,
   insertRooms,
+  insertSprints,
   insertTasks,
   upsertAgents,
   upsertAiServices,
@@ -52,6 +54,7 @@ export type SeedResult = {
   knowledgeEntries: number;
   knowledgeLinks: number;
   rooms: number;
+  sprints: number;
 };
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -134,8 +137,8 @@ export type SeedOptions = {
 };
 
 /**
- * Загружает демо-проект «Кварта»: пользователей, команду, агентов, задачи, события журнала, уведомления, базу знаний и комнату. Повторный запуск не создаёт
- * дублей: прошлые демо-задачи, события, уведомления, предложения, записи базы знаний, их связи и демо-комнаты удаляются (по постоянным id) и вставляются заново,
+ * Загружает демо-проект «Кварта»: пользователей, команду, агентов, задачи, события журнала, уведомления, базу знаний, комнаты и спринты. Повторный запуск не создаёт
+ * дублей: прошлые демо-задачи, события, уведомления, предложения, записи базы знаний, их связи, демо-комнаты и демо-спринты удаляются (по постоянным id) и вставляются заново,
  * а демо-пользователи, участники, агенты и AI-сервисы обновляются на месте — на них могут ссылаться записи, созданные в приложении.
  * Всё в одной транзакции: при ошибке база остаётся как была. Чужие записи не трогаются.
  */
@@ -156,6 +159,7 @@ export async function seedDemoData(
   ];
   const notificationRows = buildNotificationRows(now);
   const roomRows = buildRoomRows(now);
+  const sprintRows = buildSprintRows(now);
 
   await db.transaction(async (tx) => {
     await deleteDemoRows(tx, {
@@ -168,6 +172,7 @@ export async function seedDemoData(
       taskIds: [...DEMO_TASKS, ...history.tasks].map(({ id }) => id),
       notificationIds: DEMO_NOTIFICATIONS.map((notification) => notification.id),
       roomIds: Object.values(ROOM_IDS),
+      sprintIds: Object.values(SPRINT_IDS),
     });
     await upsertUsers(tx, userRows);
     await upsertTeamMembers(tx, memberRows);
@@ -184,6 +189,7 @@ export async function seedDemoData(
       DEMO_KNOWLEDGE_LINKS.map(({ target, ...link }) => ({ ...link, ...toTargetColumns(target) })),
     );
     await insertRooms(tx, roomRows);
+    await insertSprints(tx, sprintRows);
   });
 
   return {
@@ -199,5 +205,6 @@ export async function seedDemoData(
     knowledgeEntries: DEMO_KNOWLEDGE_ENTRIES.length,
     knowledgeLinks: DEMO_KNOWLEDGE_LINKS.length,
     rooms: roomRows.rooms.length,
+    sprints: sprintRows.sprints.length,
   };
 }

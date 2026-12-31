@@ -93,6 +93,7 @@ describe("seedDemoData с настоящей базой", () => {
       knowledgeEntries: 9,
       knowledgeLinks: 17,
       rooms: 2,
+      sprints: 2,
     });
 
     const [appTask] = await db.select().from(tasks).where(eq(tasks.id, appTaskId));
@@ -169,6 +170,7 @@ describe("seedDemoData с настоящей базой", () => {
       knowledgeEntries: 9,
       knowledgeLinks: 17,
       rooms: 2,
+      sprints: 2,
     };
     expect(await seedDemoDataForTests(db, NOW)).toEqual(expectedCounts);
     expect(await seedDemoDataForTests(db, NOW)).toEqual(expectedCounts);

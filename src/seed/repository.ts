@@ -26,11 +26,13 @@ import {
   rooms,
   roomVotes,
 } from "@/modules/rooms/schema";
+import { sprints, sprintTasks } from "@/modules/sprints/schema";
 import { tasks } from "@/modules/tasks/schema";
 import { teamMembers } from "@/modules/team/schema";
 import { users } from "@/modules/users/schema";
 import type { NewAgent } from "@/seed/demo-agents";
 import type { DemoRoomRows } from "@/seed/demo-rooms";
+import type { DemoSprintRows } from "@/seed/demo-sprints";
 
 // Запросы только для seed. Здесь записи удаляются по-настоящему, а не помечаются deleted_at,
 // и даже записи журнала: правила «не удаляем» и «журнал не меняется» — для рабочих данных,
@@ -45,7 +47,7 @@ export type { NewAuditLogRow };
 
 /**
  * Удаляет демо-события, демо-уведомления и демо-задачи по их постоянным id.
- * Вместе с ними — и другие уведомления, предложения, пункты комнат и связи базы знаний с демо-задачами и демо-записями:
+ * Вместе с ними — и другие уведомления, предложения, пункты комнат, строки спринтов и связи базы знаний с демо-задачами и демо-записями:
  * иначе внешний ключ не даст их удалить. Сами записи, созданные в приложении, остаются.
  * Участников не удаляем: на них могут ссылаться задачи и события, созданные в приложении,
  * а журнал по правилам не удаляется. Участников обновляет upsertTeamMembers.
@@ -62,14 +64,18 @@ export async function deleteDemoRows(
     notificationIds: string[];
     proposalIds: string[];
     roomIds: string[];
+    sprintIds: string[];
   },
 ): Promise<void> {
   await deleteDemoRooms(tx, ids.roomIds, ids.taskIds);
+  await deleteDemoSprints(tx, ids.sprintIds, ids.taskIds);
   await tx.delete(auditLog).where(
     or(
       inArray(auditLog.id, ids.eventIds),
       // Паузы демо-агентов: seed снова включает агентов, и старые события спорили бы со статусом.
       and(eq(auditLog.entityType, "agent"), inArray(auditLog.entityId, ids.agentIds)),
+      // То же с демо-спринтами: seed возвращает им прежние даты и снова открывает текущий.
+      and(eq(auditLog.entityType, "sprint"), inArray(auditLog.entityId, ids.sprintIds)),
     ),
   );
   const demoProposals = or(
@@ -128,6 +134,19 @@ async function deleteDemoRooms(tx: DbTransaction, roomIds: string[], taskIds: st
   await tx.delete(roomRetroCards).where(inArray(roomRetroCards.roomId, roomIds));
   await tx.delete(roomParticipants).where(inArray(roomParticipants.roomId, roomIds));
   await tx.delete(rooms).where(inArray(rooms.id, roomIds));
+}
+
+/** Удаляет демо-спринты целиком, а из спринтов, созданных в приложении, — только демо-задачи. */
+async function deleteDemoSprints(tx: DbTransaction, sprintIds: string[], taskIds: string[]) {
+  await tx
+    .delete(sprintTasks)
+    .where(or(inArray(sprintTasks.sprintId, sprintIds), inArray(sprintTasks.taskId, taskIds)));
+  await tx.delete(sprints).where(inArray(sprints.id, sprintIds));
+}
+
+export async function insertSprints(tx: DbTransaction, rows: DemoSprintRows): Promise<void> {
+  await tx.insert(sprints).values(rows.sprints);
+  await tx.insert(sprintTasks).values(rows.tasks);
 }
 
 export async function insertRooms(tx: DbTransaction, rows: DemoRoomRows): Promise<void> {

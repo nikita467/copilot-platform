@@ -7,6 +7,7 @@ import {
   selectAgentHistory,
   selectAuditEventsForEntity,
   selectAuditEventsSince,
+  selectChangesAfter,
   selectRecentAuditEvents,
   selectRuns,
   selectRunStats,
@@ -90,6 +91,14 @@ export async function listAuditEventsSince(
 /** Все смены статусов задач, старые сверху. По ним считается темп команды (ADR 0018). */
 export async function listTaskStatusChanges(): Promise<StatusChange[]> {
   return selectStatusChanges(getDb(), "task");
+}
+
+/** Правки этих задач позже `after`. По ним видно, какой задача была в тот момент (ADR 0022). */
+export async function listTaskChangesAfter(
+  taskIds: string[],
+  after: Date,
+): Promise<Pick<AuditLogRow, "entityId" | "createdAt" | "before">[]> {
+  return selectChangesAfter(getDb(), "task", taskIds, after);
 }
 
 export type RunStats = { runs: number; lastRunAt: Date | null };
