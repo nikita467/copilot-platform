@@ -8,6 +8,8 @@ const EXPECTED: Record<Permission, Record<AppRole, boolean>> = {
   "tasks.edit": { owner: true, member: true, viewer: false },
   "knowledge.edit": { owner: true, member: true, viewer: false },
   "rooms.edit": { owner: true, member: true, viewer: false },
+  "sprints.plan": { owner: true, member: true, viewer: false },
+  "sprints.manage": { owner: true, member: false, viewer: false },
   "aiServices.run": { owner: true, member: true, viewer: false },
   "proposals.decide": { owner: true, member: true, viewer: false },
   "reports.export": { owner: true, member: true, viewer: false },

@@ -8,6 +8,9 @@ const ALLOWED_ROLES = {
   "tasks.edit": ["owner", "member"],
   "knowledge.edit": ["owner", "member"],
   "rooms.edit": ["owner", "member"],
+  // Спринты (ADR 0022): задачи в них добавляет вся команда, а создаёт, правит и закрывает владелец.
+  "sprints.plan": ["owner", "member"],
+  "sprints.manage": ["owner"],
   "aiServices.run": ["owner", "member"],
   "proposals.decide": ["owner", "member"],
   "reports.export": ["owner", "member"],

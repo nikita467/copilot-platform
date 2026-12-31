@@ -12,7 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { currentUserCan } from "@/lib/current-member";
 import messages from "@/messages/ru.json";
 
-import { loadAssigneeOptions, loadTaskCard, toEditFormValues } from "./controller";
+import { loadAssigneeOptions, loadTaskCard, loadTaskSprint, toEditFormValues } from "./controller";
 
 /** Заголовок вкладки — название задачи. */
 export async function generateMetadata({ params }: PageProps<"/tasks/[id]">): Promise<Metadata> {
@@ -25,8 +25,9 @@ export async function generateMetadata({ params }: PageProps<"/tasks/[id]">): Pr
 export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
   const { id } = await params;
   const canEdit = await currentUserCan("tasks.edit");
-  const [task, assignees] = await Promise.all([
+  const [task, sprint, assignees] = await Promise.all([
     loadTaskCard(id),
+    loadTaskSprint(id),
     canEdit ? loadAssigneeOptions() : null,
   ]);
 
@@ -38,6 +39,7 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
       </Link>
       <TaskDetails
         task={task}
+        sprint={sprint}
         actions={
           assignees ? (
             <EditTaskButton

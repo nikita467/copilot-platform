@@ -23,6 +23,8 @@ export const auditEntityType = pgEnum("audit_entity_type", [
   "room_outcome",
   "user",
   "report",
+  "sprint",
+  "sprint_task",
 ]);
 
 /** Поля записи до или после изменения. Хранятся только те, что изменились. */

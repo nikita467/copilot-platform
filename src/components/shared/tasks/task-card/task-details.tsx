@@ -1,9 +1,11 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { StatusBadge } from "@/components/shared/status-badge";
 import { UserAvatar } from "@/components/shared/user-avatar/user-avatar";
 import { formatDueDate, formatHours } from "@/lib/format";
 import messages from "@/messages/ru.json";
+import type { SprintLink } from "@/modules/sprints/types";
 import type { TaskCard } from "@/modules/tasks/types";
 
 const t = messages.TaskCard;
@@ -34,6 +36,8 @@ function Assignee({ name }: { name: string | null }) {
 
 type TaskDetailsProps = {
   task: TaskCard;
+  /** Спринт задачи: открытый или последний закрытый. */
+  sprint: SprintLink | null;
   /** Действия рядом с названием: например, «Редактировать». */
   actions?: ReactNode;
   /** Блок под полями: например, быстрая смена статуса. */
@@ -41,7 +45,7 @@ type TaskDetailsProps = {
 };
 
 /** Название и главные поля задачи. */
-export function TaskDetails({ task, actions, footer }: TaskDetailsProps) {
+export function TaskDetails({ task, sprint, actions, footer }: TaskDetailsProps) {
   return (
     <section
       aria-labelledby={TASK_TITLE_ID}
@@ -54,7 +58,7 @@ export function TaskDetails({ task, actions, footer }: TaskDetailsProps) {
         </h2>
         {actions}
       </div>
-      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Detail label={t.fields.status}>
           <StatusBadge status={task.displayStatus} />
         </Detail>
@@ -67,6 +71,18 @@ export function TaskDetails({ task, actions, footer }: TaskDetailsProps) {
             <time dateTime={task.dueDate}>{formatDueDate(task.dueDate)}</time>
           ) : (
             formatDueDate(null)
+          )}
+        </Detail>
+        <Detail label={t.fields.sprint}>
+          {sprint ? (
+            <Link
+              href={`/sprints/${sprint.id}`}
+              className="rounded-sm break-words underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+            >
+              {sprint.title}
+            </Link>
+          ) : (
+            <span className="text-muted-foreground">{t.noSprint}</span>
           )}
         </Detail>
       </dl>

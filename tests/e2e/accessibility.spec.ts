@@ -7,6 +7,7 @@ import { AI_SERVICE_IDS } from "@/seed/demo-ai-services";
 import { demoTaskId, MEMBER_IDS } from "@/seed/demo-data";
 import { KNOWLEDGE_IDS } from "@/seed/demo-knowledge";
 import { ROOM_IDS } from "@/seed/demo-rooms";
+import { SPRINT_IDS } from "@/seed/demo-sprints";
 
 import { expectAccessible } from "./support/accessibility";
 import { loginAs } from "./support/login";
@@ -22,6 +23,9 @@ const SCREENS = [
   `/tasks?view=board&assignee=${MEMBER_IDS.artem}`,
   "/tasks?view=backlog",
   `/tasks/${demoTaskId(1)}`,
+  "/sprints",
+  `/sprints/${SPRINT_IDS.current}`,
+  `/sprints/${SPRINT_IDS.closed}`,
   "/team",
   "/agents",
   `/agents/${AGENT_IDS.analyst}`,

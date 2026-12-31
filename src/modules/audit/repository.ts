@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, isNotNull, max, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, max, or, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "@/lib/db/client";
 import type { AgentActivity, AgentHistoryFilter } from "@/modules/agents/types";
@@ -98,6 +98,30 @@ export async function selectAuditEventsSince(
     .where(and(eq(auditLog.entityType, entityType), gte(auditLog.createdAt, since)))
     .orderBy(desc(auditLog.createdAt), desc(auditLog.id));
   return rows.map(({ event, actorName }) => ({ ...event, actorName }));
+}
+
+/** Изменения этих записей позже `after`: что было до каждого из них. */
+export async function selectChangesAfter(
+  executor: DbExecutor,
+  entityType: AuditLogRow["entityType"],
+  entityIds: string[],
+  after: Date,
+): Promise<Pick<AuditLogRow, "entityId" | "createdAt" | "before">[]> {
+  return executor
+    .select({
+      entityId: auditLog.entityId,
+      createdAt: auditLog.createdAt,
+      before: auditLog.before,
+    })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.entityType, entityType),
+        inArray(auditLog.entityId, entityIds),
+        eq(auditLog.action, "updated"),
+        gt(auditLog.createdAt, after),
+      ),
+    );
 }
 
 /** Все смены статуса записей одного типа, старые сверху: событие с полем status в «после». */
