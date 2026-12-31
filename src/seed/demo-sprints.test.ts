@@ -53,6 +53,16 @@ describe.each(RUNS)("демо-спринты, seed запущен %s", (now) => 
   });
 });
 
+it("у каждой задачи «В работе» в журнале есть начало: без него день спринта врал бы", () => {
+  const started = DEMO_EVENTS.filter(({ after }) => after?.status === "in_progress");
+  for (const { id, title } of DEMO_TASKS.filter(({ status }) => status === "in_progress")) {
+    expect(
+      started.some(({ entityId }) => entityId === id),
+      title,
+    ).toBe(true);
+  }
+});
+
 it("все задачи спринтов есть в демо-данных", () => {
   const ids = new Set([...DEMO_TASKS, ...buildHistoryRows(RUNS[1]).tasks].map(({ id }) => id));
   for (const { taskId } of buildSprintRows(RUNS[1]).tasks) expect(ids.has(taskId)).toBe(true);

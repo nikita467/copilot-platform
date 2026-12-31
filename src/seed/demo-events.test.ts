@@ -5,8 +5,8 @@ import { DEMO_EVENTS } from "@/seed/demo-events";
 import { buildEventRows } from "@/seed/seed";
 
 describe("демо-события журнала «Кварты»", () => {
-  it("8 событий с уникальными id, не совпадающими с другими демо-записями", () => {
-    expect(DEMO_EVENTS).toHaveLength(8);
+  it("13 событий с уникальными id, не совпадающими с другими демо-записями", () => {
+    expect(DEMO_EVENTS).toHaveLength(13);
     const ids = [...DEMO_TEAM, ...DEMO_TASKS, ...DEMO_EVENTS].map((row) => row.id);
     expect(new Set(ids).size).toBe(ids.length);
   });

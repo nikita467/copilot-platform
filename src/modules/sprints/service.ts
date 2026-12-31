@@ -1,4 +1,6 @@
+import { shiftIsoDate } from "@/lib/date";
 import { withTransaction, type DbTransaction } from "@/lib/db/client";
+import messages from "@/messages/ru.json";
 import { listTaskChangesAfter, recordAuditEvent } from "@/modules/audit/service";
 import type { AuditEventInput } from "@/modules/audit/types";
 import { can, ROLE_FORBIDDEN, type Actor, type RoleForbidden } from "@/modules/auth/permissions";
@@ -11,6 +13,7 @@ import {
   listPlannedTaskIds,
   listRemovedTasks,
   listSprints,
+  listSprintTaskHistory,
   listSprintTasks,
   lockSprint,
   lockSprintDates,
@@ -22,17 +25,20 @@ import {
   type SprintTaskWithTask,
 } from "@/modules/sprints/repository";
 import type { SprintRow } from "@/modules/sprints/schema";
+import { getDayEnd, getSprintDay, pickSprintDay } from "@/modules/sprints/sprint-day";
 import type { SprintInput } from "@/modules/sprints/sprint-form-schema";
 import { getSprintState } from "@/modules/sprints/sprint-state";
 import { getSprintTotals, toSprintTaskView, type TaskChange } from "@/modules/sprints/sprint-tasks";
 import type {
   SprintCandidate,
+  SprintDay,
   SprintLink,
   SprintListItem,
   SprintTaskView,
   SprintView,
 } from "@/modules/sprints/types";
 import { getTaskList } from "@/modules/tasks/service";
+import { listTeamMembers } from "@/modules/team/repository";
 
 // Бизнес-правила спринтов (ADR 0022). Каждое изменение и его событие — в одной транзакции.
 // Создаёт, правит и закрывает владелец; задачи добавляют и убирают владелец и участник.
@@ -116,6 +122,41 @@ export async function getSprintView(id: string, today: string): Promise<SprintVi
         : [{ ...row, addedAt: addedAt.toISOString(), removedAt: removedAt.toISOString() }],
     ),
   };
+}
+
+/**
+ * Кто что делал в день спринта (ADR 0023). `day` — день из адреса; null или день не из спринта —
+ * сегодня или день закрытия. null в ответе — спринта нет.
+ */
+export async function getSprintDayView(
+  id: string,
+  day: string | null,
+  today: string,
+): Promise<SprintDay | null> {
+  const sprint = await findSprint(id);
+  if (!sprint) return null;
+  const date = pickSprintDay(sprint, day, today);
+  const [rows, members] = await Promise.all([listSprintTaskHistory(id), listTeamMembers()]);
+  const names = new Map(members.map((member) => [member.id, member.fullName]));
+  const taskIds = [...new Set(rows.map(({ task }) => task.id))];
+  const changes =
+    taskIds.length === 0
+      ? []
+      : await listTaskChangesAfter(taskIds, getDayEnd(shiftIsoDate(date, -1)));
+
+  return getSprintDay(sprint, date, today, {
+    links: rows.map(({ link, task }) => ({
+      taskId: task.id,
+      title: task.title,
+      status: task.status,
+      assigneeId: task.assigneeId,
+      dueDate: task.dueDate,
+      addedAt: link.addedAt,
+      removedAt: link.removedAt,
+    })),
+    changes,
+    nameOf: (memberId) => names.get(memberId) ?? messages.TaskCard.history.removedMember,
+  });
 }
 
 /** Что можно добавить: неготовые задачи не из других открытых спринтов, важные по RICE сверху. */

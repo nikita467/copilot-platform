@@ -73,3 +73,36 @@ export type SprintCandidate = {
 
 /** Ссылка на спринт в карточке задачи. */
 export type SprintLink = { id: string; title: string };
+
+/**
+ * Какой это день для спринта: прошедший, сегодня, впереди или уже после закрытия.
+ * У закрытого спринта «сегодня» нет: день закрытия — прошедший.
+ */
+export type SprintDayKind = "past" | "today" | "future" | "closed";
+
+/** Что случилось с задачей за день. */
+export type SprintDayEvent =
+  | { type: "added" | "removed"; at: string }
+  | { type: "status"; status: TaskStatus; at: string }
+  /** null — задача была или стала без исполнителя. */
+  | { type: "assignee"; from: string | null; to: string | null; at: string };
+
+export type SprintDayTask = {
+  taskId: string;
+  title: string;
+  /** Последний статус за день, пока задача была у этого человека. */
+  status: TaskStatus;
+  /** Срок в этот день, а задача не готова. Только для сегодняшнего и будущих дней. */
+  due: boolean;
+  events: SprintDayEvent[];
+};
+
+/** Человек и его задачи за день. name: null — задачи без исполнителя. */
+export type SprintDayPerson = { id: string | null; name: string | null; tasks: SprintDayTask[] };
+
+export type SprintDay = {
+  /** YYYY-MM-DD */
+  date: string;
+  kind: SprintDayKind;
+  people: SprintDayPerson[];
+};

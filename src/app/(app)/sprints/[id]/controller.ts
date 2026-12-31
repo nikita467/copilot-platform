@@ -4,9 +4,9 @@ import { cache } from "react";
 
 import { currentUserCan, getCurrentUser } from "@/lib/current-member";
 import { toLocalIsoDate } from "@/lib/date";
-import { getSprintCandidates, getSprintView } from "@/modules/sprints/service";
+import { getSprintCandidates, getSprintDayView, getSprintView } from "@/modules/sprints/service";
 import { parseSprintEntityId } from "@/modules/sprints/sprint-form-schema";
-import type { SprintCandidate, SprintView } from "@/modules/sprints/types";
+import type { SprintCandidate, SprintDay, SprintView } from "@/modules/sprints/types";
 
 export type SprintPageData = {
   sprint: SprintView;
@@ -38,3 +38,15 @@ export const loadSprintPage = cache(async (rawId: string): Promise<SprintPageDat
   };
   return { sprint, can, candidates: can.plan ? await getSprintCandidates(today) : [] };
 });
+
+export type SprintDayData = { day: SprintDay; today: string };
+
+/** Вкладка «По дням». `day` уже проверен; дня нет в спринте — сервис возьмёт подходящий. */
+export async function loadSprintDay(sprintId: string, day: string | null): Promise<SprintDayData> {
+  await getCurrentUser();
+  await io();
+  const today = toLocalIsoDate(new Date());
+  const view = await getSprintDayView(sprintId, day, today);
+  if (view === null) notFound();
+  return { day: view, today };
+}

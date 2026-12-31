@@ -16,6 +16,24 @@ export type DemoAuditEvent = AuditEventInput & {
 
 const event = (n: number) => `c0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
+/** Исполнитель взял задачу в работу. */
+const started = (
+  n: number,
+  entityId: string,
+  actorMemberId: string,
+  hoursAgo: number,
+): DemoAuditEvent => ({
+  id: event(n),
+  hoursAgo,
+  actorType: "human",
+  actorMemberId,
+  action: "updated",
+  entityType: "task",
+  entityId,
+  before: { status: "todo" },
+  after: { status: "in_progress" },
+});
+
 export const DEMO_EVENTS: DemoAuditEvent[] = [
   {
     // Никита создал задачу «План релиза 2.0».
@@ -117,4 +135,14 @@ export const DEMO_EVENTS: DemoAuditEvent[] = [
     before: null,
     after: { title: "Упростить экран оплаты", assigneeId: MEMBER_IDS.alina, estimateHours: 8 },
   },
+  // Когда начали текущие задачи: без этого вкладка «По дням» показала бы работу с первого дня
+  // спринта. Время подобрано так, чтобы темп команды и недельный отчёт не изменились.
+  // Регресс начат больше недели назад: иначе он попал бы в «изменённые» в отчёте ассистента.
+  started(9, demoTaskId(8), MEMBER_IDS.denis, 190),
+  started(10, demoTaskId(1), MEMBER_IDS.alina, 148),
+  started(11, demoTaskId(9), MEMBER_IDS.nikita, 66),
+  started(12, demoTaskId(2), MEMBER_IDS.maria, 44),
+  // Денис отдал «Обновить подсказки» на ревью. Без «В работе»: иначе в начале недели, когда
+  // закрытие попадает в прошлую, эта задача меняла бы cycle time.
+  { ...started(13, demoTaskId(10), MEMBER_IDS.denis, 52), after: { status: "review" } },
 ];
