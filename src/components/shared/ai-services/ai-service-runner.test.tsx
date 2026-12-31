@@ -4,13 +4,16 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { runAiServiceAction } from "@/app/(app)/ai-services/actions";
+import { decideProposalAction } from "@/app/(app)/assistant/actions";
 import type { RunAiServiceState } from "@/app/(app)/ai-services/run-state";
 import messages from "@/messages/ru.json";
 import type { AiServiceResult } from "@/modules/ai-services/types";
+import type { ProposalView } from "@/modules/proposals/types";
 
 import { AiServiceRunner } from "./ai-service-runner";
 
 vi.mock("@/app/(app)/ai-services/actions", () => ({ runAiServiceAction: vi.fn() }));
+vi.mock("@/app/(app)/assistant/actions", () => ({ decideProposalAction: vi.fn() }));
 vi.mock("@/app/(app)/tasks/actions", () => ({
   createTaskAction: vi.fn(),
   loadAssigneeOptionsAction: async () => [{ id: "a", fullName: "Алина" }],
@@ -24,6 +27,11 @@ const RESULT: AiServiceResult = {
   sections: [{ title: "Решили", items: ["<b>Первое</b>"] }],
   suggestedTask: { title: "Оценить автозаполнение" },
 };
+
+const done = (
+  result: AiServiceResult = RESULT,
+  proposals: ProposalView[] = [],
+): RunAiServiceState => ({ status: "done", result, proposals, proposalsNote: null });
 
 const renderRunner = (disabledReason: string | null = null) =>
   render(<AiServiceRunner serviceId="s1" name="Резюме" disabledReason={disabledReason} />);
@@ -52,7 +60,7 @@ it("результат появляется в готовой области ari
   await user.click(button());
   expect(action).toHaveBeenCalledOnce();
 
-  await act(async () => finish({ status: "done", result: RESULT }));
+  await act(async () => finish(done()));
   expect(live()).toBe(region);
   expect(within(region).getByText("Короткий вывод")).toBeTruthy();
   expect(within(region).getByText(t.modes.demo)).toBeTruthy();
@@ -71,7 +79,7 @@ it("роль не подходит — объяснение рядом с кно
 });
 
 it("настоящий ответ показывает тот же экран, но без метки «Демо»", async () => {
-  action.mockResolvedValue({ status: "done", result: { ...RESULT, mode: "live" } });
+  action.mockResolvedValue(done({ ...RESULT, mode: "live" }));
   renderRunner();
   await userEvent.setup().click(button());
   expect(await screen.findByText("Короткий вывод")).toBeTruthy();
@@ -99,7 +107,7 @@ it("сервис выключили, пока страница открыта, �
 it("после сбоя «Повторить» запускает снова и возвращает фокус на кнопку", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   action.mockRejectedValueOnce(new Error("нет сети"));
-  action.mockResolvedValueOnce({ status: "done", result: RESULT });
+  action.mockResolvedValueOnce(done());
   const user = userEvent.setup();
   renderRunner();
   await user.click(button());
@@ -111,7 +119,7 @@ it("после сбоя «Повторить» запускает снова и 
 });
 
 it("«Создать задачу» открывает обычную форму с заполненным названием", async () => {
-  action.mockResolvedValue({ status: "done", result: RESULT });
+  action.mockResolvedValue(done());
   const user = userEvent.setup();
   renderRunner();
   await user.click(button());
@@ -120,4 +128,41 @@ it("«Создать задачу» открывает обычную форму
     name: new RegExp(messages.TaskForm.fields.title),
   });
   expect(title.value).toBe("Оценить автозаполнение");
+});
+
+it("предложение выполняется только после «Подтвердить», результат остаётся на экране", async () => {
+  const proposal: ProposalView = {
+    id: "p1",
+    status: "pending",
+    staleReason: null,
+    title: "Передать задачу",
+    reason: "Перегруз",
+    task: null,
+    decidedByName: null,
+    decidedAtLabel: null,
+    canDecide: true,
+  };
+  action.mockResolvedValue(done({ ...RESULT, note: "Посчитано по правилам." }, [proposal]));
+  const decide = vi.mocked(decideProposalAction).mockResolvedValue({
+    success: true,
+    proposal: {
+      ...proposal,
+      status: "confirmed",
+      decidedByName: "Алина",
+      decidedAtLabel: "28 дек.",
+    },
+  });
+  const user = userEvent.setup();
+  renderRunner();
+  await user.click(button());
+  const card = await screen.findByRole("group", { name: "Передать задачу" });
+  // Своя пометка вместо «это готовый пример»: данные проекта сервис прочитал.
+  expect(screen.getByText("Посчитано по правилам.")).toBeTruthy();
+  expect(screen.queryByText(t.demoNote)).toBeNull();
+  expect(decide).not.toHaveBeenCalled();
+
+  await user.click(within(card).getByRole("button", { name: "Подтвердить: Передать задачу" }));
+  expect(decide).toHaveBeenCalledExactlyOnceWith("p1", "confirm");
+  expect(await within(card).findByText("Подтверждено: Алина, 28 дек.")).toBeTruthy();
+  expect(screen.getByText("Короткий вывод")).toBeTruthy();
 });

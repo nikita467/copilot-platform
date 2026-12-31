@@ -1,0 +1,1 @@
+ALTER TYPE "public"."ai_service_key" ADD VALUE 'anomaly_explanation';

@@ -9,6 +9,7 @@ export const AI_SERVICE_IDS = {
   risks: service(2),
   report: service(3),
   feedback: service(4),
+  anomaly: service(5),
 } as const;
 
 /** Демо-сервисы «Кварты». Их запуски — ниже, в DEMO_SERVICE_RUNS. */
@@ -61,6 +62,18 @@ export const DEMO_AI_SERVICES: (NewAiServiceRow & { id: string })[] = [
     examples: ["Найти, на что жалуются чаще всего", "Выбрать тему для интервью"],
     status: "disabled",
     disabledReason: "Источник отзывов ещё не подключён.",
+  },
+  {
+    id: AI_SERVICE_IDS.anomaly,
+    key: "anomaly_explanation",
+    name: "Объяснение аномалии",
+    description:
+      "Показывает, на каком шаге теряются люди, если метрика стала заметно хуже обычного, и какие задачи могут быть с этим связаны.",
+    category: "analytics",
+    inputDescription: "Метрики продуктов по дням, задачи и загрузка команды",
+    outputDescription: "Шаг с потерей, гипотезы и предложение, которое решает человек",
+    examples: ["Разобраться, почему упала конверсия", "Решить, что проверить первым"],
+    status: "enabled",
   },
 ];
 

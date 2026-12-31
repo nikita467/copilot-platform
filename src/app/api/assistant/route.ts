@@ -1,12 +1,10 @@
-import { toProposalView } from "@/app/(app)/assistant/proposal-view";
+import { describePausedAgents, toProposalView } from "@/app/(app)/assistant/proposal-view";
 import { findCurrentUser } from "@/lib/current-member";
-import { fillTemplate } from "@/lib/fill-template";
 import { loginRequired } from "@/lib/login-required";
 import messages from "@/messages/ru.json";
 import { parseAssistantRequest } from "@/modules/assistant/schema";
 import { getAssistant } from "@/modules/assistant/service";
 import type { AssistantReply } from "@/modules/assistant/types";
-import { can } from "@/modules/auth/permissions";
 import { saveSuggestions, type SavedSuggestions } from "@/modules/proposals/service";
 import type { AppRole } from "@/modules/users/schema";
 
@@ -18,11 +16,7 @@ function describeSaved(saved: SavedSuggestions | "forbidden", role: AppRole) {
   if (saved === "forbidden") {
     return { proposals: [], notes: [messages.Assistant.proposalsForbidden] };
   }
-  // Включить агента советуем только тому, кто может это сделать.
-  const { agentPaused, agentPausedReadOnly } = messages.Assistant;
-  const template = can(role, "agents.manage") ? agentPaused : agentPausedReadOnly;
-  const notes = saved.pausedAgents.map((agent) => fillTemplate(template, { agent }));
-  return { proposals: saved.proposals, notes };
+  return { proposals: saved.proposals, notes: describePausedAgents(saved.pausedAgents, role) };
 }
 
 /**

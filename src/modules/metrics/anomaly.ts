@@ -43,11 +43,15 @@ const isMonitored = (key: string): key is MonitoredMetricKey => key in RULES;
 
 const round = (value: number) => Number(value.toFixed(1)) + 0;
 
-function median(values: number[]): number {
+export function median(values: number[]): number {
   const sorted = values.toSorted((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
+
+/** Те же дни недели за прошлые недели, по которым считается обычный уровень. */
+export const getUsualHistory = (day: string): string[] =>
+  Array.from({ length: HISTORY_WEEKS }, (_, week) => shiftIsoDate(day, -7 * (week + 1)));
 
 /** Насколько можно отклониться от `usual`, оставаясь в пределах обычного. */
 function getTolerance(history: number[], usual: number, rule: Rule): number {
@@ -71,9 +75,7 @@ function checkProduct(product: MetricProduct, days: DailyTotals[], today: string
     return new Map(metrics.map(({ key, value }) => [key, value]));
   };
   // Тот же день недели: выходные и будни отличаются и без всяких аномалий.
-  const past = Array.from({ length: HISTORY_WEEKS }, (_, week) =>
-    valuesOn(shiftIsoDate(day, -7 * (week + 1))),
-  );
+  const past = getUsualHistory(day).map(valuesOn);
 
   return [...valuesOn(day)].flatMap(([key, value]): MetricCheck[] => {
     if (!isMonitored(key) || value === null) return [];

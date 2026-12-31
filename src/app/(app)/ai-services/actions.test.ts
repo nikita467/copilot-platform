@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runAiService } from "@/modules/ai-services/service";
 import type { AiServiceResult } from "@/modules/ai-services/types";
+import type { Proposal } from "@/modules/proposals/types";
 
 import { runAiServiceAction } from "./actions";
 import { buildCatalogHref, parseAiServiceId, parseCategory } from "./query";
@@ -22,10 +23,31 @@ beforeEach(() => {
 
 describe("runAiServiceAction", () => {
   it("отдаёт результат и обновляет счётчик с историей", async () => {
-    run.mockResolvedValue({ outcome: "done", result: RESULT });
-    expect(await runAiServiceAction(ID)).toEqual({ status: "done", result: RESULT });
+    run.mockResolvedValue({ outcome: "done", result: RESULT, proposals: [], pausedAgents: [] });
+    expect(await runAiServiceAction(ID)).toEqual({
+      status: "done",
+      result: RESULT,
+      proposals: [],
+      proposalsNote: null,
+    });
     expect(run).toHaveBeenCalledWith(ID, ME);
     expect(revalidatePath).toHaveBeenCalledWith("/ai-services", "layout");
+  });
+
+  it("предложения — карточками с кнопками, агент на паузе — пометкой", async () => {
+    const proposal = { id: "p1", status: "pending", decidedAt: null } as Proposal;
+    run.mockResolvedValue({
+      outcome: "done",
+      result: RESULT,
+      proposals: [proposal],
+      pausedAgents: ["Планировщик"],
+    });
+    expect(await runAiServiceAction(ID)).toMatchObject({
+      proposals: [{ id: "p1", canDecide: true, decidedAtLabel: null }],
+      // Участник агентами не управляет: включить агента ему не советуем.
+      proposalsNote: "Планировщик на паузе, поэтому новых предложений нет.",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/team");
   });
 
   it("выключенный — причина", async () => {

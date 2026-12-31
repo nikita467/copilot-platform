@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+import { toLocalIsoDate } from "@/lib/date";
 import { type Theme, THEME_STORAGE_KEY } from "@/lib/theme";
 import messages from "@/messages/ru.json";
+import { AI_SERVICE_IDS } from "@/seed/demo-ai-services";
 
 import { expectAccessible } from "./support/accessibility";
+import { readLatestMetricDay } from "./support/latest-metric-day";
 import { loginAs } from "./support/login";
 
 const t = messages.Delivery;
@@ -56,13 +59,20 @@ test("каждый период показывает оба продукта; н
   for (const name of Object.values(pm.periods)) {
     await metrics.getByRole("link", { name, exact: true }).click();
     await expect(metrics.locator('[aria-current="true"]')).toHaveText(name);
+    // Демо-данные загрузились до полуночи, а сейчас уже новый день: данных за сегодня и правда нет.
+    if (name === pm.periods.today && (await readLatestMetricDay()) < toLocalIsoDate(new Date())) {
+      await expect(metrics.getByText(pm.noToday)).toBeVisible();
+      continue;
+    }
     for (const product of Object.values(pm.products)) {
       await expect(metrics.getByRole("heading", { name: product })).toBeVisible();
     }
   }
 });
 
-test("баннер об аномалии ведёт в AI-сервисы, работает с клавиатуры", async ({ page }) => {
+test("наблюдателя баннер об аномалии ведёт в каталог AI-сервисов, работает с клавиатуры", async ({
+  page,
+}) => {
   await loginAs(page, "denis", "/dashboard");
   const banner = page.getByRole("region", { name: anomaly.title });
   // Одна аномалия: конверсия платежей.
@@ -70,4 +80,18 @@ test("баннер об аномалии ведёт в AI-сервисы, раб
   await expect(banner.getByRole("listitem")).toContainText(anomaly.metrics.conversion);
   await banner.getByRole("link", { name: anomaly.open }).press("Enter");
   await expect(page).toHaveURL("/ai-services");
+});
+
+test("участник из баннера попадает в объяснение: шаг с потерей и гипотезы", async ({ page }) => {
+  const service = messages.AiServices;
+  await loginAs(page, "maria", "/dashboard");
+  await page.getByRole("link", { name: anomaly.explain }).press("Enter");
+  await expect(page).toHaveURL(`/ai-services/${AI_SERVICE_IDS.anomaly}`);
+  await page.getByRole("button", { name: service.run }).press("Enter");
+  // Карточку предложения здесь не ждём: соседний тест мог его уже подтвердить.
+  await expect(
+    page.getByRole("heading", { name: messages.AnomalyExplanation.hypotheses }),
+  ).toBeVisible();
+  await expect(page.getByText(messages.AnomalyExplanation.main.submitted)).toBeVisible();
+  await expectAccessible(page, "объяснение аномалии");
 });

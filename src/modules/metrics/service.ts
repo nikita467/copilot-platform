@@ -1,6 +1,7 @@
 import { getWeekStart, shiftIsoDate } from "@/lib/date";
 import { buildTrend } from "@/modules/metrics/trend";
 import { checkMetrics, DAYS_TO_CHECK } from "@/modules/metrics/anomaly";
+import { explainFunnel } from "@/modules/metrics/funnel";
 import {
   getMonthRanges,
   getPeriodRange,
@@ -21,6 +22,7 @@ import {
 } from "@/modules/metrics/repository";
 import {
   METRIC_PRODUCTS,
+  type ExplainedAnomaly,
   type MetricCheck,
   type MetricProduct,
   type MetricTrend,
@@ -106,11 +108,25 @@ export async function getProductMetrics(
   return { period, range, totalDays, previous, months: person?.months ?? null, products };
 }
 
-/** Последний полный день каждой метрики и её обычный уровень (ADR 0020). */
-export async function getMetricChecks(today: string): Promise<MetricCheck[]> {
-  const days = await selectDailyTotals({
+const loadDaysToCheck = (today: string) =>
+  selectDailyTotals({
     from: shiftIsoDate(today, -DAYS_TO_CHECK),
     to: shiftIsoDate(today, -1),
   });
-  return checkMetrics(days, today);
+
+/** Последний полный день каждой метрики и её обычный уровень (ADR 0020). */
+export async function getMetricChecks(today: string): Promise<MetricCheck[]> {
+  return checkMetrics(await loadDaysToCheck(today), today);
+}
+
+/** Те же проверки, а для аномалий — ещё и шаг воронки, на котором потеря (ADR 0021). */
+export async function getExplainedAnomalies(
+  today: string,
+): Promise<{ checks: MetricCheck[]; anomalies: ExplainedAnomaly[] }> {
+  const days = await loadDaysToCheck(today);
+  const checks = checkMetrics(days, today);
+  const anomalies = checks
+    .filter(({ isAnomaly }) => isAnomaly)
+    .map((check) => ({ check, funnel: explainFunnel(days, check) }));
+  return { checks, anomalies };
 }
