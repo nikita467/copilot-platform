@@ -25,11 +25,13 @@ import {
   type SprintTaskWithTask,
 } from "@/modules/sprints/repository";
 import type { SprintRow } from "@/modules/sprints/schema";
+import { getBurndownStart, getSprintBurndown } from "@/modules/sprints/sprint-burndown";
 import { getDayEnd, getSprintDay, pickSprintDay } from "@/modules/sprints/sprint-day";
 import type { SprintInput } from "@/modules/sprints/sprint-form-schema";
 import { getSprintState } from "@/modules/sprints/sprint-state";
 import { getSprintTotals, toSprintTaskView, type TaskChange } from "@/modules/sprints/sprint-tasks";
 import type {
+  SprintBurndown,
   SprintCandidate,
   SprintDay,
   SprintLink,
@@ -156,6 +158,30 @@ export async function getSprintDayView(
     })),
     changes,
     nameOf: (memberId) => names.get(memberId) ?? messages.TaskCard.history.removedMember,
+  });
+}
+
+/** Остаток часов по рабочим дням (ADR 0024). null — спринта нет. */
+export async function getSprintBurndownView(
+  id: string,
+  today: string,
+): Promise<SprintBurndown | null> {
+  const sprint = await findSprint(id);
+  if (!sprint) return null;
+  const rows = await listSprintTaskHistory(id);
+  const taskIds = [...new Set(rows.map(({ task }) => task.id))];
+  const changes =
+    taskIds.length === 0 ? [] : await listTaskChangesAfter(taskIds, getBurndownStart(sprint));
+
+  return getSprintBurndown(sprint, today, {
+    links: rows.map(({ link, task }) => ({
+      taskId: task.id,
+      status: task.status,
+      estimateHours: task.estimateHours,
+      addedAt: link.addedAt,
+      removedAt: link.removedAt,
+    })),
+    changes,
   });
 }
 

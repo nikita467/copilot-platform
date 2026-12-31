@@ -121,3 +121,22 @@ test("по дням: день выбирают в ленте, он остаёт�
   await page.goto(`/sprints/${SPRINT_IDS.current}?view=days&day=1999-01-01`);
   await expect(selected).toHaveAccessibleName(new RegExp(t.days.today));
 });
+
+test("остаток часов: таблица по рабочим дням, на телефоне страница не едет вбок", async ({
+  page,
+}) => {
+  await loginAs(page, "denis", `/sprints/${SPRINT_IDS.current}`);
+  await page.getByRole("link", { name: t.views.burndown }).click();
+  await expect(page).toHaveURL(/view=burndown$/);
+  // Две недели — десять рабочих дней и строка заголовков.
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(11);
+
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 720 });
+    const extra = await page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement;
+      return scrollWidth - clientWidth;
+    });
+    expect.soft(extra, `ширина ${width}`).toBe(0);
+  }
+});

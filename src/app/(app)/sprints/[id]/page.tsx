@@ -7,6 +7,7 @@ import { AddSprintTasksButton } from "@/components/shared/sprints/sprint-page/ad
 import { CloseSprintButton } from "@/components/shared/sprints/sprint-page/close-sprint-button";
 import { EditSprintButton } from "@/components/shared/sprints/sprint-page/edit-sprint-button";
 import { RemovedTasks } from "@/components/shared/sprints/sprint-page/removed-tasks";
+import { SprintBurndown } from "@/components/shared/sprints/sprint-page/sprint-burndown";
 import { SprintDays } from "@/components/shared/sprints/sprint-page/sprint-days";
 import { SprintHeader } from "@/components/shared/sprints/sprint-page/sprint-header";
 import { SprintTasks } from "@/components/shared/sprints/sprint-page/sprint-tasks";
@@ -15,7 +16,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { currentUserCan } from "@/lib/current-member";
 import messages from "@/messages/ru.json";
 
-import { loadSprintDay, loadSprintPage } from "./controller";
+import { loadSprintBurndown, loadSprintDay, loadSprintPage } from "./controller";
 import { buildSprintHref, parseSprintQuery } from "./query";
 
 /** Заголовок вкладки — название спринта. */
@@ -25,12 +26,13 @@ export async function generateMetadata({ params }: PageProps<"/sprints/[id]">): 
   return { title: sprint.title };
 }
 
-/** Спринт: цель, даты и итоги, а под ними вкладка: список задач или работа по дням. */
+/** Спринт: цель, даты и итоги, а под ними вкладка: список задач, работа по дням или остаток часов. */
 export default async function SprintPage({ params, searchParams }: PageProps<"/sprints/[id]">) {
   const { id } = await params;
   const { view, day } = parseSprintQuery(await searchParams);
   const { sprint, can, candidates } = await loadSprintPage(id);
   const days = view === "days" ? await loadSprintDay(sprint.id, day) : null;
+  const burndown = view === "burndown" ? await loadSprintBurndown(sprint.id) : null;
   // В закрытом спринте кнопок нет ни у кого: там своё объяснение, а не про роль.
   const readOnlyRole = !(await currentUserCan("sprints.plan"));
   const canCloseRole = await currentUserCan("sprints.manage");
@@ -65,13 +67,15 @@ export default async function SprintPage({ params, searchParams }: PageProps<"/s
         current={view}
         hrefFor={(value) => buildSprintHref(sprint.id, { view: value, day: null })}
       />
-      {days ? (
+      {burndown && <SprintBurndown sprintId={sprint.id} state={sprint.state} burndown={burndown} />}
+      {days && (
         <SprintDays
           sprint={sprint}
           {...days}
           hrefFor={(value) => buildSprintHref(sprint.id, { view: "days", day: value })}
         />
-      ) : (
+      )}
+      {view === "tasks" && (
         <>
           <SprintTasks
             sprintId={sprint.id}

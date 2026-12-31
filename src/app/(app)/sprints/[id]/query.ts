@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Вкладка страницы спринта. */
-export const SPRINT_VIEWS = ["tasks", "days"] as const;
+export const SPRINT_VIEWS = ["tasks", "days", "burndown"] as const;
 export type SprintPageView = (typeof SPRINT_VIEWS)[number];
 
 /**
@@ -25,5 +25,6 @@ export function parseSprintQuery(
 export function buildSprintHref(sprintId: string, { view, day }: SprintQuery): string {
   const path = `/sprints/${sprintId}`;
   if (view === "tasks") return path;
-  return day === null ? `${path}?view=days` : `${path}?view=days&day=${day}`;
+  // День есть только у вкладки «По дням».
+  return view === "days" && day !== null ? `${path}?view=days&day=${day}` : `${path}?view=${view}`;
 }
