@@ -1,6 +1,7 @@
 import {
   BellIcon,
   BotIcon,
+  CalendarRangeIcon,
   LayoutDashboardIcon,
   ListTodoIcon,
   type LucideIcon,
@@ -28,6 +29,11 @@ const SECTIONS = {
     href: "/tasks",
     label: "Задачи",
     icon: ListTodoIcon,
+  },
+  sprints: {
+    href: "/sprints",
+    label: "Спринты",
+    icon: CalendarRangeIcon,
   },
   team: {
     href: "/team",

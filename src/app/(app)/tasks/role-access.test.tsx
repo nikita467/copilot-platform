@@ -29,6 +29,7 @@ vi.mock("./controller", () => ({
 vi.mock("./[id]/controller", () => ({
   loadAssigneeOptions: vi.fn(),
   loadTaskCard: vi.fn(),
+  loadTaskSprint: async () => null,
   toEditFormValues: () => ({}),
 }));
 

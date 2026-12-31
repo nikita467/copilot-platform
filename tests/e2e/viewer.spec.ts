@@ -7,6 +7,7 @@ import { AI_SERVICE_IDS } from "@/seed/demo-ai-services";
 import { demoTaskId } from "@/seed/demo-data";
 import { KNOWLEDGE_IDS } from "@/seed/demo-knowledge";
 import { ROOM_IDS } from "@/seed/demo-rooms";
+import { SPRINT_IDS } from "@/seed/demo-sprints";
 
 import type { DemoName } from "./support/demo";
 import { loginAs } from "./support/login";
@@ -43,6 +44,17 @@ const PAGES: { path: string; data: string; actions: string[] }[] = [
     path: "/dashboard/report",
     data: "Просроченные",
     actions: [m.Report.pdf.download],
+  },
+  { path: "/sprints", data: "Спринт 25", actions: [m.Sprints.newSprint] },
+  {
+    path: `/sprints/${SPRINT_IDS.current}`,
+    data: "Обновить подсказки",
+    actions: [
+      m.Sprints.sprint.edit,
+      m.Sprints.sprint.close.button,
+      m.Sprints.sprint.add.button,
+      beforeSubject(m.Sprints.sprint.tasks.remove),
+    ],
   },
   { path: "/team", data: "Артём", actions: [m.Agents.workloadCheck.button] },
   {

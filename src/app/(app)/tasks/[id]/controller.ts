@@ -4,6 +4,8 @@ import { cache } from "react";
 
 import { getCurrentUser } from "@/lib/current-member";
 import { toLocalIsoDate } from "@/lib/date";
+import { getTaskSprint } from "@/modules/sprints/service";
+import type { SprintLink } from "@/modules/sprints/types";
 import { toTaskFormValues, type CreateTaskFormValues } from "@/modules/tasks/create-task-schema";
 import { getAssigneeOptions, getTaskCard, type AssigneeOption } from "@/modules/tasks/service";
 import type { TaskCard } from "@/modules/tasks/types";
@@ -26,6 +28,14 @@ export const loadTaskCard = cache(async (rawId: string): Promise<TaskCard> => {
   if (card === null) notFound();
   return card;
 });
+
+/** Спринт задачи для карточки. */
+export async function loadTaskSprint(rawId: string): Promise<SprintLink | null> {
+  const id = parseTaskId(rawId);
+  if (id === null) return null;
+  await getCurrentUser();
+  return getTaskSprint(id);
+}
 
 /** Кого можно выбрать исполнителем в форме редактирования. */
 export async function loadAssigneeOptions(): Promise<AssigneeOption[]> {

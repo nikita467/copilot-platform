@@ -9,10 +9,11 @@ import {
 } from "@/components/shared/app-shell/nav-items";
 
 describe("NAV_ITEMS", () => {
-  it("содержит 9 разделов в нужном порядке", () => {
+  it("содержит 10 разделов в нужном порядке", () => {
     expect(NAV_ITEMS.map((item) => item.label)).toEqual([
       "Дашборд",
       "Задачи",
+      "Спринты",
       "Команда",
       "Агенты",
       "AI-сервисы",
