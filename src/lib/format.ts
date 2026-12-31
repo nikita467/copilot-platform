@@ -39,6 +39,24 @@ export function formatDueDate(isoDate: string | null): string {
   return isoDate === null ? EMPTY_VALUE : dueDateFormat.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+const weekdayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: "short", timeZone: "UTC" });
+const fullDayFormat = new Intl.DateTimeFormat(LOCALE, {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+/** «2026-12-29» → «вт». */
+export function formatWeekday(isoDate: string): string {
+  return weekdayFormat.format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+/** «2026-12-29» → «вторник, 29 декабря». */
+export function formatFullDay(isoDate: string): string {
+  return fullDayFormat.format(new Date(`${isoDate}T00:00:00Z`));
+}
+
 const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",
   month: "short",

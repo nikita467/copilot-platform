@@ -56,6 +56,12 @@ const PAGES: { path: string; data: string; actions: string[] }[] = [
       beforeSubject(m.Sprints.sprint.tasks.remove),
     ],
   },
+  // На этой вкладке кнопок нет и у владельца, кроме тех, что в шапке спринта.
+  {
+    path: `/sprints/${SPRINT_IDS.current}?view=days`,
+    data: "Упростить экран оплаты",
+    actions: [m.Sprints.sprint.edit, m.Sprints.sprint.close.button],
+  },
   { path: "/team", data: "Артём", actions: [m.Agents.workloadCheck.button] },
   {
     path: `/agents/${AGENT_IDS.analyst}`,

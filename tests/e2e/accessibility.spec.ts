@@ -25,6 +25,7 @@ const SCREENS = [
   `/tasks/${demoTaskId(1)}`,
   "/sprints",
   `/sprints/${SPRINT_IDS.current}`,
+  `/sprints/${SPRINT_IDS.current}?view=days`,
   `/sprints/${SPRINT_IDS.closed}`,
   "/team",
   "/agents",

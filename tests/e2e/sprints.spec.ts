@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { fillTemplate } from "@/lib/fill-template";
+import { formatFullDay } from "@/lib/format";
 import messages from "@/messages/ru.json";
 import { SPRINT_IDS } from "@/seed/demo-sprints";
 
@@ -84,7 +85,7 @@ test("владелец создаёт спринт, наполняет, прав
 
 test("участник добавляет задачи, но не создаёт и не закрывает спринт", async ({ page }) => {
   await loginAs(page, "alina", "/sprints");
-  await expect(page.getByRole("link", { name: "Спринт 25" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Спринт 25", exact: true })).toBeVisible();
   await expect(button(page, s.newSprint)).toHaveCount(0);
   await expect(page.getByText(messages.Auth.readOnly)).toHaveCount(0);
 
@@ -97,4 +98,26 @@ test("несуществующий спринт — «Спринт не найд
   await loginAs(page, "alina", "/tasks");
   await page.goto("/sprints/a9000000-0000-4000-8000-999999999999");
   await expect(page.getByText(t.notFoundTitle)).toBeVisible();
+});
+
+test("по дням: день выбирают в ленте, он остаётся в адресе", async ({ page }) => {
+  await loginAs(page, "denis", `/sprints/${SPRINT_IDS.current}`);
+  await page.getByRole("link", { name: t.views.days }).click();
+  const strip = page.getByRole("navigation", { name: t.days.strip });
+  const selected = strip.locator('[aria-current="true"]');
+  await expect(selected).toHaveAccessibleName(new RegExp(t.days.today));
+  await expect(page.getByRole("heading", { name: "Алина" })).toBeVisible();
+
+  // Спринт начался неделю назад или раньше: первый день всегда прошедший.
+  const first = strip.getByRole("link").first();
+  const href = (await first.getAttribute("href")) ?? "";
+  const day = new URL(href, page.url()).searchParams.get("day") ?? "";
+  await first.click();
+  await expect(page.getByRole("heading", { name: formatFullDay(day) })).toBeVisible();
+  await expect(page).toHaveURL(/view=days&day=\d{4}-\d{2}-\d{2}$/);
+  await page.reload();
+  await expect(first).toHaveAttribute("aria-current", "true");
+
+  await page.goto(`/sprints/${SPRINT_IDS.current}?view=days&day=1999-01-01`);
+  await expect(selected).toHaveAccessibleName(new RegExp(t.days.today));
 });

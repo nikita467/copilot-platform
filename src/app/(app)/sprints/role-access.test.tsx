@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { currentUserCan } from "@/lib/current-member";
 import messages from "@/messages/ru.json";
 import { can } from "@/modules/auth/permissions";
-import type { SprintView } from "@/modules/sprints/types";
+import type { SprintDay, SprintView } from "@/modules/sprints/types";
 import type { AppRole } from "@/modules/users/schema";
 
-import { loadSprintPage } from "./[id]/controller";
+import { loadSprintDay, loadSprintPage } from "./[id]/controller";
 import SprintPage from "./[id]/page";
 import { loadSprints } from "./controller";
 import { SprintsListSection } from "./list-section";
@@ -24,7 +24,7 @@ vi.mock("./actions", () => ({
   updateSprintAction: vi.fn(),
 }));
 vi.mock("./controller", () => ({ loadSprints: vi.fn() }));
-vi.mock("./[id]/controller", () => ({ loadSprintPage: vi.fn() }));
+vi.mock("./[id]/controller", () => ({ loadSprintDay: vi.fn(), loadSprintPage: vi.fn() }));
 
 const t = messages.Sprints.sprint;
 const TITLE = "Экран оплаты";
@@ -56,7 +56,7 @@ const sprint: SprintView = {
   removed: [],
 };
 
-async function open(role: AppRole, change: Partial<SprintView> = {}) {
+async function open(role: AppRole, change: Partial<SprintView> = {}, search = {}) {
   const view = { ...sprint, ...change };
   const isOpen = view.state !== "closed";
   vi.mocked(currentUserCan).mockImplementation(async (permission) => can(role, permission));
@@ -68,7 +68,12 @@ async function open(role: AppRole, change: Partial<SprintView> = {}) {
     },
     candidates: [],
   });
-  render(await SprintPage({ params: Promise.resolve({ id: "s1" }) } as never));
+  render(
+    await SprintPage({
+      params: Promise.resolve({ id: "s1" }),
+      searchParams: Promise.resolve(search),
+    } as never),
+  );
 }
 const buttons = () =>
   screen
@@ -138,4 +143,81 @@ it("спринтов нет: создать предлагаем только т
     expect(screen.getByText(role === "owner" ? emptyDescription : emptyReadOnly)).toBeTruthy();
     cleanup();
   }
+});
+
+describe("вкладка «По дням»", () => {
+  const DATE = "2026-12-29";
+  const day = (change: Partial<SprintDay>): SprintDay => ({
+    date: DATE,
+    kind: "past",
+    people: [],
+    ...change,
+  });
+  const openDay = async (view: SprintDay, change: Partial<SprintView> = {}) => {
+    vi.mocked(loadSprintDay).mockResolvedValue({ day: view, today: "2026-12-31" });
+    await open("viewer", change, { view: "days", day: DATE });
+  };
+
+  it("показывает людей, события дня и тех, кто ничего не делал", async () => {
+    await openDay(
+      day({
+        people: [
+          {
+            id: "m1",
+            name: "Алина",
+            tasks: [
+              {
+                taskId: "t1",
+                title: TITLE,
+                status: "review",
+                due: false,
+                events: [
+                  { type: "status", status: "review", at: "2026-12-29T09:00:00.000Z" },
+                  { type: "assignee", from: null, to: "Алина", at: "2026-12-29T08:00:00.000Z" },
+                ],
+              },
+            ],
+          },
+          { id: "m2", name: "Денис", tasks: [] },
+        ],
+      }),
+    );
+    expect(loadSprintDay).toHaveBeenCalledWith("s1", DATE);
+    expect(screen.getByRole("heading", { name: "Денис" })).toBeTruthy();
+    expect(screen.getByText(t.days.noWork)).toBeTruthy();
+    expect(screen.getByText(t.days.events.review, { exact: false })).toBeTruthy();
+    expect(screen.getByText("Передана: Не назначен → Алина", { exact: false })).toBeTruthy();
+    expect(screen.queryByText(t.tasks.title)).toBeNull();
+  });
+
+  it("лента: выбранный день отмечен, сегодня подписано", async () => {
+    await openDay(day({}));
+    const strip = within(screen.getByRole("navigation", { name: t.days.strip }));
+    expect(strip.getAllByRole("link")).toHaveLength(14);
+    const selected = strip.getByRole("link", { current: true, name: "вт 29 дек." });
+    expect(selected.getAttribute("href")).toBe(`/sprints/s1?view=days&day=${DATE}`);
+    expect(strip.getByRole("link", { name: "сегодня 31 дек." })).toBeTruthy();
+  });
+
+  it("длинный спринт: дни по две недели", async () => {
+    await openDay(day({}), { startDate: "2026-12-01", endDate: "2099-01-01" });
+    const strip = within(screen.getByRole("navigation", { name: t.days.strip }));
+    expect(strip.getAllByRole("link")).toHaveLength(16);
+    const href = (name: string) => strip.getByRole("link", { name }).getAttribute("href");
+    expect(href(t.days.earlier)).toContain("day=2026-12-28");
+    expect(href(t.days.later)).toContain("day=2027-01-12");
+  });
+
+  it("пустой день объяснён: сроков нет, спринт закрыт, задач не было", async () => {
+    for (const [kind, text] of [
+      ["future", t.days.noDueTitle],
+      ["closed", t.days.closedTitle],
+      ["today", t.days.emptyTitle],
+    ] as const) {
+      await openDay(day({ kind }));
+      expect(screen.getByText(text)).toBeTruthy();
+      expect(screen.queryByText(t.days.futureNotice) !== null).toBe(kind === "future");
+      cleanup();
+    }
+  });
 });
