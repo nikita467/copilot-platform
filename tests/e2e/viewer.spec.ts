@@ -62,6 +62,11 @@ const PAGES: { path: string; data: string; actions: string[] }[] = [
     data: "Упростить экран оплаты",
     actions: [m.Sprints.sprint.edit, m.Sprints.sprint.close.button],
   },
+  {
+    path: `/sprints/${SPRINT_IDS.current}?view=burndown`,
+    data: m.Sprints.sprint.burndown.title,
+    actions: [m.Sprints.sprint.edit, m.Sprints.sprint.close.button],
+  },
   { path: "/team", data: "Артём", actions: [m.Agents.workloadCheck.button] },
   {
     path: `/agents/${AGENT_IDS.analyst}`,

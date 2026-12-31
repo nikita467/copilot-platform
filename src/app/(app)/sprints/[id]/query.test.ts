@@ -12,6 +12,7 @@ describe("адрес страницы спринта", () => {
     for (const day of ["2026-02-30", "завтра", ["2026-12-29", "2026-12-30"]]) {
       expect(parseSprintQuery({ view: "days", day })).toEqual({ view: "days", day: null });
     }
+    expect(parseSprintQuery({ view: "burndown" }).view).toBe("burndown");
     expect(parseSprintQuery({ view: "chart" }).view).toBe("tasks");
   });
 
@@ -20,6 +21,9 @@ describe("адрес страницы спринта", () => {
     expect(buildSprintHref("s1", { view: "days", day: null })).toBe("/sprints/s1?view=days");
     expect(buildSprintHref("s1", { view: "days", day: "2026-12-29" })).toBe(
       "/sprints/s1?view=days&day=2026-12-29",
+    );
+    expect(buildSprintHref("s1", { view: "burndown", day: "2026-12-29" })).toBe(
+      "/sprints/s1?view=burndown",
     );
   });
 });

@@ -4,9 +4,19 @@ import { cache } from "react";
 
 import { currentUserCan, getCurrentUser } from "@/lib/current-member";
 import { toLocalIsoDate } from "@/lib/date";
-import { getSprintCandidates, getSprintDayView, getSprintView } from "@/modules/sprints/service";
+import {
+  getSprintBurndownView,
+  getSprintCandidates,
+  getSprintDayView,
+  getSprintView,
+} from "@/modules/sprints/service";
 import { parseSprintEntityId } from "@/modules/sprints/sprint-form-schema";
-import type { SprintCandidate, SprintDay, SprintView } from "@/modules/sprints/types";
+import type {
+  SprintBurndown,
+  SprintCandidate,
+  SprintDay,
+  SprintView,
+} from "@/modules/sprints/types";
 
 export type SprintPageData = {
   sprint: SprintView;
@@ -49,4 +59,13 @@ export async function loadSprintDay(sprintId: string, day: string | null): Promi
   const view = await getSprintDayView(sprintId, day, today);
   if (view === null) notFound();
   return { day: view, today };
+}
+
+/** Вкладка «Остаток часов». */
+export async function loadSprintBurndown(sprintId: string): Promise<SprintBurndown> {
+  await getCurrentUser();
+  await io();
+  const burndown = await getSprintBurndownView(sprintId, toLocalIsoDate(new Date()));
+  if (burndown === null) notFound();
+  return burndown;
 }

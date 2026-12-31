@@ -1,4 +1,9 @@
-import { CalendarDaysIcon, ListTodoIcon, type LucideIcon } from "lucide-react";
+import {
+  CalendarDaysIcon,
+  ChartColumnDecreasingIcon,
+  ListTodoIcon,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -6,20 +11,21 @@ import messages from "@/messages/ru.json";
 
 const t = messages.Sprints.sprint.views;
 
-type View = "tasks" | "days";
+type View = "tasks" | "days" | "burndown";
 
 const VIEWS: { value: View; label: string; icon: LucideIcon }[] = [
   { value: "tasks", label: t.tasks, icon: ListTodoIcon },
   { value: "days", label: t.days, icon: CalendarDaysIcon },
+  { value: "burndown", label: t.burndown, icon: ChartColumnDecreasingIcon },
 ];
 
 type SprintViewSwitcherProps = { current: View; hrefFor: (view: View) => string };
 
-/** «Задачи / По дням». Это ссылки: вид живёт в адресе, как в разделе «Задачи». */
+/** «Задачи / По дням / Остаток часов». Это ссылки: вид живёт в адресе, как в разделе «Задачи». */
 export function SprintViewSwitcher({ current, hrefFor }: SprintViewSwitcherProps) {
   return (
     <nav aria-label={t.label}>
-      <ul className="flex gap-2">
+      <ul className="flex flex-wrap gap-2">
         {VIEWS.map(({ value, label, icon: Icon }) => {
           const active = value === current;
           return (

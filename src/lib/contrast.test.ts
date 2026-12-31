@@ -45,6 +45,8 @@ const PAIRS: Array<[text: string, background: string]> = [
   ["info", "card"],
   ["review", "background"],
   ["review", "card"],
+  // Столбцы графика остатка часов.
+  ["ring", "card"],
   // Полосы нагрузки на серой дорожке.
   ["success", "muted"],
   ["warning", "muted"],

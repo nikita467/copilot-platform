@@ -26,7 +26,9 @@ const SCREENS = [
   "/sprints",
   `/sprints/${SPRINT_IDS.current}`,
   `/sprints/${SPRINT_IDS.current}?view=days`,
+  `/sprints/${SPRINT_IDS.current}?view=burndown`,
   `/sprints/${SPRINT_IDS.closed}`,
+  `/sprints/${SPRINT_IDS.closed}?view=burndown`,
   "/team",
   "/agents",
   `/agents/${AGENT_IDS.analyst}`,
@@ -72,6 +74,15 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
           await expectAccessible(page, screen);
         });
       }
+    });
+
+    test("график остатка часов на телефоне без нарушений", async ({ page }) => {
+      const path = `/sprints/${SPRINT_IDS.current}?view=burndown`;
+      // Сначала вход: на узком экране нет меню пользователя, по которому его узнаёт loginAs.
+      await loginAs(page, "denis", path);
+      await page.setViewportSize({ width: 375, height: 667 });
+      await expect(page.getByRole("table")).toBeVisible();
+      await expectAccessible(page, `${path}, телефон`);
     });
 
     test("форма задачи и ассистент без нарушений", async ({ page }) => {

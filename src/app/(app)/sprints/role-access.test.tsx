@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { currentUserCan } from "@/lib/current-member";
 import messages from "@/messages/ru.json";
 import { can } from "@/modules/auth/permissions";
-import type { SprintDay, SprintView } from "@/modules/sprints/types";
+import type { SprintBurndown, SprintDay, SprintView } from "@/modules/sprints/types";
 import type { AppRole } from "@/modules/users/schema";
 
-import { loadSprintDay, loadSprintPage } from "./[id]/controller";
+import { loadSprintBurndown, loadSprintDay, loadSprintPage } from "./[id]/controller";
 import SprintPage from "./[id]/page";
 import { loadSprints } from "./controller";
 import { SprintsListSection } from "./list-section";
@@ -24,7 +24,11 @@ vi.mock("./actions", () => ({
   updateSprintAction: vi.fn(),
 }));
 vi.mock("./controller", () => ({ loadSprints: vi.fn() }));
-vi.mock("./[id]/controller", () => ({ loadSprintDay: vi.fn(), loadSprintPage: vi.fn() }));
+vi.mock("./[id]/controller", () => ({
+  loadSprintBurndown: vi.fn(),
+  loadSprintDay: vi.fn(),
+  loadSprintPage: vi.fn(),
+}));
 
 const t = messages.Sprints.sprint;
 const TITLE = "Экран оплаты";
@@ -217,6 +221,87 @@ describe("вкладка «По дням»", () => {
       await openDay(day({ kind }));
       expect(screen.getByText(text)).toBeTruthy();
       expect(screen.queryByText(t.days.futureNotice) !== null).toBe(kind === "future");
+      cleanup();
+    }
+  });
+});
+
+describe("вкладка «Остаток часов»", () => {
+  const none = { tasks: 0, hours: 0 };
+  const left = { planned: 10, added: 6, unestimated: 0 };
+  const burndown: SprintBurndown = {
+    days: [
+      { date: "2026-12-30", kind: "past", plan: 5, left },
+      { date: "2026-12-31", kind: "today", plan: 2.5, left: { ...left, planned: 4 } },
+      { date: "2027-01-01", kind: "future", plan: 0, left: null },
+    ],
+    planned: { tasks: 1, hours: 10 },
+    added: { tasks: 1, hours: 6 },
+    removed: none,
+    now: { ...left, planned: 4 },
+    unestimated: 0,
+  };
+  const openChart = async (change: Partial<SprintBurndown>, sprintChange = {}) => {
+    vi.mocked(loadSprintBurndown).mockResolvedValue({ ...burndown, ...change });
+    await open("viewer", sprintChange, { view: "burndown" });
+  };
+  const rows = () =>
+    screen.getAllByRole("row").map((row) =>
+      within(row)
+        .queryAllByRole("cell")
+        .map((cell) => cell.textContent.replace(/\s/g, " ")),
+    );
+
+  it("таблица: план, остаток и добавленное отдельно, у будущего дня факта нет", async () => {
+    await openChart({});
+    expect(rows().slice(1)).toEqual([
+      ["5 ч", "16 ч", "10 ч", "6 ч"],
+      ["2,5 ч", "10 ч", "4 ч", "6 ч"],
+      ["0 ч", ...Array(3).fill(`—${t.burndown.empty.future}`)],
+    ]);
+    expect(screen.getByRole("rowheader", { name: /сегодня/ })).toBeTruthy();
+    expect(screen.getByText(t.burndown.notes.today)).toBeTruthy();
+    expect(screen.queryByText(t.tasks.title)).toBeNull();
+  });
+
+  it("говорит, сколько задач без оценки не учтено, и что убранные — не работа", async () => {
+    await openChart({
+      unestimated: 2,
+      removed: { tasks: 1, hours: 3 },
+      now: { ...left, unestimated: 2 },
+      days: [{ ...burndown.days[0], left: { ...left, unestimated: 2 } }],
+    });
+    expect(screen.getByText(/Задач без оценки: 2\./)).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: t.burndown.columns.unestimated })).toBeTruthy();
+    expect(rows()[1].at(-1)).toBe("2");
+    expect(screen.getByText(t.burndown.notes.removed)).toBeTruthy();
+  });
+
+  it("взятые задачи без оценок: линии плана нет, и это объяснено", async () => {
+    await openChart({
+      planned: { tasks: 1, hours: 0 },
+      days: burndown.days.map((day) => ({ ...day, plan: null })),
+    });
+    expect(screen.getByText(t.burndown.notes.noPlan)).toBeTruthy();
+    const legend = within(screen.getByRole("list", { name: t.burndown.legend.label }));
+    expect(legend.queryByText(t.burndown.legend.plan)).toBeNull();
+  });
+
+  it("рисовать нечего: выходные, без оценок, пусто", async () => {
+    const empty: Partial<SprintBurndown> = {
+      planned: none,
+      added: none,
+      days: [{ ...burndown.days[2], plan: null }],
+    };
+    const cases: [Partial<SprintBurndown>, string][] = [
+      [{ ...empty, days: [] }, t.burndown.noDaysTitle],
+      [{ ...empty, unestimated: 1 }, t.burndown.noHoursTitle],
+      [empty, t.burndown.emptyTitle],
+    ];
+    for (const [change, title] of cases) {
+      await openChart(change);
+      expect(screen.getByText(title)).toBeTruthy();
+      expect(screen.queryByRole("table")).toBeNull();
       cleanup();
     }
   });
