@@ -106,3 +106,40 @@ export type SprintDay = {
   kind: SprintDayKind;
   people: SprintDayPerson[];
 };
+
+/** Сколько часов незавершённых задач осталось в какой-то момент. */
+export type SprintLeft = {
+  /** Взяли на планировании, до конца первого дня. */
+  planned: number;
+  /** Добавили по ходу спринта. */
+  added: number;
+  /** Незавершённые задачи без оценки: в часы они не входят. */
+  unestimated: number;
+};
+
+/** Рабочий день на графике остатка часов. */
+export type SprintBurndownDay = {
+  /** YYYY-MM-DD */
+  date: string;
+  kind: SprintDayKind;
+  /** Сколько часов должно остаться к концу дня. null — плана нет: взятые задачи без оценок. */
+  plan: number | null;
+  /** Остаток на конец дня, сегодня — на сейчас. null — день не наступил или спринт уже закрыт. */
+  left: SprintLeft | null;
+};
+
+export type SprintVolume = { tasks: number; hours: number };
+
+export type SprintBurndown = {
+  days: SprintBurndownDay[];
+  /** Что взяли на планировании: от этих часов идёт линия плана. */
+  planned: SprintVolume;
+  /** Добавили по ходу, даже если задача уже готова или её потом убрали. */
+  added: SprintVolume;
+  /** Убрали недоделанными после первого дня и не вернули: остаток упал не из-за работы. */
+  removed: SprintVolume;
+  /** Остаток сейчас, у закрытого спринта — на момент закрытия. */
+  now: SprintLeft;
+  /** Сколько разных задач не попало в часы хотя бы в один из дней графика. */
+  unestimated: number;
+};

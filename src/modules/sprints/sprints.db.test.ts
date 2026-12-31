@@ -14,6 +14,7 @@ import {
   addSprintTasks,
   closeSprint,
   createSprint,
+  getSprintBurndownView,
   getSprintCandidates,
   getSprintDayView,
   getSprintList,
@@ -181,6 +182,47 @@ describe("день спринта", () => {
       people: [],
     });
     expect(await getSprintDayView(randomUUID(), null, today())).toBeNull();
+  });
+});
+
+describe("остаток часов", () => {
+  const burndown = async (id: string) => {
+    const result = await getSprintBurndownView(id, today());
+    if (!result) throw new Error("спринт не найден");
+    return result;
+  };
+
+  it("сходится с итогами в шапке спринта", async () => {
+    for (const id of [CURRENT, CLOSED]) {
+      const { now, planned, days } = await burndown(id);
+      const { totals } = await view(id);
+      expect(now.planned + now.added).toBe(totals.hours - totals.doneHours);
+      expect(planned.hours).toBeGreaterThan(0);
+      expect(days).toHaveLength(10);
+    }
+    // В «Спринте 25» «Тёмную тему» убрали, а три задачи добавили по ходу.
+    expect(await burndown(CURRENT)).toMatchObject({ added: { tasks: 3 }, removed: { tasks: 1 } });
+  });
+
+  it("«Готово» снимает часы задачи, возврат в работу возвращает", async () => {
+    const before = (await burndown(CURRENT)).now;
+    const hours = (await taskIn(CURRENT, IN_CURRENT))!.estimateHours!;
+    await changeTaskStatus(IN_CURRENT, "in_progress", OWNER);
+    expect((await burndown(CURRENT)).now).toEqual(before);
+    await changeTaskStatus(IN_CURRENT, "done", OWNER);
+    expect((await burndown(CURRENT)).now.planned).toBe(before.planned - hours);
+    await changeTaskStatus(IN_CURRENT, "in_progress", OWNER);
+    expect((await burndown(CURRENT)).now).toEqual(before);
+    await getDb().delete(auditLog).where(eq(auditLog.entityId, IN_CURRENT));
+  });
+
+  it("будущий — без факта, неизвестный — null", async () => {
+    const id = await createFuture();
+    expect(await addSprintTasks(id, [FREE], MEMBER)).toMatchObject({ status: "added" });
+    const { days, planned } = await burndown(id);
+    expect(planned.tasks).toBe(1);
+    expect(days.every(({ left }) => left === null)).toBe(true);
+    expect(await getSprintBurndownView(randomUUID(), today())).toBeNull();
   });
 });
 
