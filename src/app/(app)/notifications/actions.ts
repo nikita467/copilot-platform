@@ -9,14 +9,14 @@ import { markAllNotificationsRead, markNotificationRead } from "@/modules/notifi
 
 import { parseNotificationId } from "./query";
 
-// Контроллер кнопок «Прочитано» и «Прочитать все»: проверяет вход и зовёт сервис.
+// Контроллер кнопок «Отметить прочитанным» и «Прочитать все»: проверяет вход и зовёт сервис.
 
 const t = messages.Notifications;
 
 /** Текст для role="status" и была ли это ошибка. */
 export type MarkReadState = { message: string; isError: boolean };
 
-/** Обновляет и страницу, и колокольчик в шапке: он лежит в общем layout. */
+/** Обновляет колокольчик в шапке: он лежит в общем layout. */
 function refreshNotifications(): void {
   revalidatePath("/", "layout");
 }

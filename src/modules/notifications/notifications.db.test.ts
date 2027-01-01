@@ -9,7 +9,6 @@ import * as auditRepository from "@/modules/audit/repository";
 import { auditLog } from "@/modules/audit/schema";
 import { notifications } from "@/modules/notifications/schema";
 import {
-  getNotifications,
   getNotificationSummary,
   markAllNotificationsRead,
   markNotificationRead,
@@ -94,29 +93,35 @@ describe("уведомления с настоящей базой", () => {
     await closeDb();
   });
 
-  it("фильтр: «Непрочитанные» и «Все», новые сверху, без чужих и удалённых", async () => {
-    expect(titles(await getNotifications(me, "unread"))).toEqual(["Новое", "Старое"]);
-    expect(titles(await getNotifications(me, "all"))).toEqual(["Новое", "Прочитанное", "Старое"]);
-  });
-
-  it("счётчик не зависит от фильтра и не считает чужие и удалённые", async () => {
-    const counts = { total: 3, unread: 2 };
-    expect((await getNotifications(me, "unread")).counts).toEqual(counts);
-    expect((await getNotifications(me, "all")).counts).toEqual(counts);
-    expect((await getNotificationSummary(me)).counts).toEqual(counts);
+  it("новые сверху, без чужих и удалённых; счётчик — только непрочитанные", async () => {
+    const summary = await getNotificationSummary(me);
+    expect(titles(summary)).toEqual(["Новое", "Прочитанное", "Старое"]);
+    expect(summary.unread).toBe(2);
   });
 
   it("ссылка на задачу есть, а на удалённую задачу — нет", async () => {
-    const { items } = await getNotifications(me, "all");
+    const { items } = await getNotificationSummary(me);
     expect(items.map((item) => item.taskId)).toEqual([null, null, taskId]);
   });
 
-  it("для шапки — только последние пять, счётчик по всем", async () => {
-    for (const n of [1, 2, 3, 4]) await add(`Ещё ${n}`);
-    const summary = await getNotificationSummary(me);
-    expect(summary.items).toHaveLength(SUMMARY_LIMIT);
-    expect(titles(summary)).toEqual(["Ещё 4", "Ещё 3", "Ещё 2", "Ещё 1", "Новое"]);
-    expect(summary.counts.unread).toBe(6);
+  it("старое непрочитанное остаётся в списке, даже если новых прочитанных больше предела", async () => {
+    for (let n = 0; n < SUMMARY_LIMIT; n += 1) await add(`Новее ${n}`, { isRead: true });
+    const { items } = await getNotificationSummary(me);
+    expect(items).toHaveLength(SUMMARY_LIMIT);
+    // По дате: оба непрочитанных старше остальных, поэтому внизу, но не пропали.
+    expect(titles({ items }).slice(-2)).toEqual(["Новое", "Старое"]);
+    expect(titles({ items })[0]).toBe(`Новее ${SUMMARY_LIMIT - 1}`);
+  });
+
+  it("непрочитанных больше предела: счётчик по всем, отметил одно — появилось следующее", async () => {
+    const ids: string[] = [];
+    for (let n = 0; n < SUMMARY_LIMIT; n += 1) ids.push(await add(`Ещё ${n}`));
+    const before = await getNotificationSummary(me);
+    expect(before.unread).toBe(SUMMARY_LIMIT + 2);
+    expect(titles(before)).not.toContain("Новое");
+
+    await markNotificationRead(ids[0], me);
+    expect(titles(await getNotificationSummary(me))).toContain("Новое");
   });
 
   it("«Прочитано» меняет одно уведомление и пишет одно событие, повтор — ничего", async () => {
@@ -124,7 +129,7 @@ describe("уведомления с настоящей базой", () => {
     expect(await markNotificationRead(id, me)).toEqual({ success: true });
     expect(await markNotificationRead(id, me)).toEqual({ success: true });
 
-    expect((await getNotifications(me, "all")).counts.unread).toBe(2);
+    expect((await getNotificationSummary(me)).unread).toBe(2);
     const events = await myEvents();
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
@@ -139,7 +144,7 @@ describe("уведомления с настоящей базой", () => {
   it("чужое уведомление отметить нельзя", async () => {
     const id = await add("Чужое 2", { recipientId: other });
     expect(await markNotificationRead(id, me)).toEqual({ success: false, notFound: true });
-    expect((await getNotifications(other, "unread")).counts.unread).toBe(2);
+    expect((await getNotificationSummary(other)).unread).toBe(2);
     expect(await myEvents()).toHaveLength(0);
   });
 
@@ -147,14 +152,14 @@ describe("уведомления с настоящей базой", () => {
     expect(await markAllNotificationsRead(me)).toBe(2);
     expect(await markAllNotificationsRead(me)).toBe(0);
 
-    expect((await getNotifications(me, "unread")).items).toEqual([]);
-    expect((await getNotifications(other, "unread")).counts.unread).toBe(1);
+    expect((await getNotificationSummary(me)).unread).toBe(0);
+    expect((await getNotificationSummary(other)).unread).toBe(1);
     expect(await myEvents()).toHaveLength(2);
   });
 
   it("если журнал не записался, уведомления остаются непрочитанными", async () => {
     vi.spyOn(auditRepository, "insertAuditEvent").mockRejectedValue(new Error("журнал сломан"));
     await expect(markAllNotificationsRead(me)).rejects.toThrow("журнал сломан");
-    expect((await getNotifications(me, "unread")).counts.unread).toBe(2);
+    expect((await getNotificationSummary(me)).unread).toBe(2);
   });
 });

@@ -1,3 +1,4 @@
+import { HOME_HREF } from "@/components/shared/app-shell/nav-items";
 import type { NotificationItem } from "@/modules/notifications/types";
 
 /** Уведомление для экрана: дата — ISO-строка для <time> и готовая подпись. */
@@ -11,14 +12,14 @@ export const PROPOSAL_PARAM = "proposal";
 
 /**
  * Куда ведёт уведомление. Предложение ассистента — на задачу с открытой карточкой поверх;
- * если задачи уже нет — на список уведомлений с той же карточкой. null — вести некуда.
+ * если задачи уже нет — на дашборд с той же карточкой. null — вести некуда.
  */
 export function getNotificationHref({
   taskId,
   proposalId,
 }: Pick<NotificationView, "taskId" | "proposalId">): string | null {
   if (proposalId === null) return taskId === null ? null : `/tasks/${taskId}`;
-  const page = taskId === null ? "/notifications" : `/tasks/${taskId}`;
+  const page = taskId === null ? HOME_HREF : `/tasks/${taskId}`;
   return `${page}?${PROPOSAL_PARAM}=${proposalId}`;
 }
 

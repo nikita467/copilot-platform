@@ -25,6 +25,8 @@ const ITEM: NotificationView = {
   createdAtLabel: "4 дек., 15:00",
 };
 
+vi.mock("@/app/(app)/notifications/actions", () => ({}));
+
 beforeEach(() => refresh.mockClear());
 afterEach(cleanup);
 
@@ -62,12 +64,19 @@ describe("NotificationBellPopover", () => {
     const dialog = await screen.findByRole("dialog", { name: t.recent });
     const link = within(dialog).getByRole("link", { name: ITEM.title });
     expect(link.getAttribute("href")).toBe("/tasks/t1");
-    const all = within(dialog).getByRole("link", { name: t.openAll });
-    expect(all.getAttribute("href")).toBe("/notifications");
+    expect(within(dialog).getAllByRole("link")).toHaveLength(1);
 
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(getBell()));
+  });
+
+  it("уведомлений нет — подсказка без списка и кнопок", async () => {
+    render(<NotificationBellPopover summary={{ items: [], unread: 0 }} />);
+    await userEvent.setup().click(getBell());
+    const dialog = await screen.findByRole("dialog", { name: t.recent });
+    expect(within(dialog).getByText(t.emptyTitle)).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: t.markAllRead })).toBeNull();
   });
 
   it("данные не загрузились — ошибка и «Повторить»", async () => {

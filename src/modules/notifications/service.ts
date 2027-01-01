@@ -1,7 +1,7 @@
 import { withTransaction, type DbTransaction } from "@/lib/db/client";
 import { recordAuditEvent } from "@/modules/audit/service";
 import {
-  countNotifications,
+  countUnreadNotifications,
   insertNotificationsOnce,
   markUnreadAsRead,
   notificationExists,
@@ -9,8 +9,8 @@ import {
   setNotificationsProposal,
 } from "@/modules/notifications/repository";
 import type {
-  NotificationFilter,
-  NotificationList,
+  NotificationItem,
+  NotificationSummary,
   NotificationType,
 } from "@/modules/notifications/types";
 import { listTeamMembers } from "@/modules/team/repository";
@@ -18,28 +18,23 @@ import { listTeamMembers } from "@/modules/team/repository";
 // Права: человек видит и меняет только свои уведомления. Поэтому каждая функция
 // принимает id участника, а репозиторий ограничивает им запросы.
 
-/** Сколько уведомлений показывает список под колокольчиком. */
-export const SUMMARY_LIMIT = 5;
+/** Сколько уведомлений показывает список под колокольчиком (ADR 0027). */
+export const SUMMARY_LIMIT = 20;
 
-/** Список для страницы. counts — по всем уведомлениям человека, без фильтра. */
-export async function getNotifications(
-  memberId: string,
-  filter: NotificationFilter,
-): Promise<NotificationList> {
-  const [items, counts] = await Promise.all([
-    selectNotifications(memberId, { filter }),
-    countNotifications(memberId),
-  ]);
-  return { items, counts };
-}
+/** Новые сверху. id — на случай одинакового времени, чтобы порядок не прыгал. */
+const byNewest = (a: NotificationItem, b: NotificationItem) =>
+  b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1);
 
-/** Для шапки: последние уведомления (и прочитанные тоже) и счётчик. */
-export async function getNotificationSummary(memberId: string): Promise<NotificationList> {
-  const [items, counts] = await Promise.all([
-    selectNotifications(memberId, { filter: "all", limit: SUMMARY_LIMIT }),
-    countNotifications(memberId),
+/**
+ * Для колокольчика. Места в списке сначала получают непрочитанные, чтобы старое непрочитанное
+ * не потерялось за новыми прочитанными. Порядок — по дате: отмеченное не прыгает вниз.
+ */
+export async function getNotificationSummary(memberId: string): Promise<NotificationSummary> {
+  const [items, unread] = await Promise.all([
+    selectNotifications(memberId, SUMMARY_LIMIT),
+    countUnreadNotifications(memberId),
   ]);
-  return { items, counts };
+  return { items: items.toSorted(byNewest), unread };
 }
 
 /** По событию на каждое уведомление: запись журнала всегда про одну запись базы. */

@@ -1,18 +1,17 @@
 "use client";
 
 import { BellIcon } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
-import { NotificationContent } from "@/components/shared/notifications/notification-content";
+import { NotificationList } from "@/components/shared/notifications/notification-list";
 import {
   formatBadgeCount,
   type NotificationView,
 } from "@/components/shared/notifications/notification-view";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import messages from "@/messages/ru.json";
 
@@ -23,7 +22,7 @@ type Summary = { items: NotificationView[]; unread: number } | null;
 
 const withCount = (text: string, count: number) => text.replace("{count}", String(count));
 
-/** Кнопка-колокольчик со счётчиком непрочитанных и списком последних уведомлений. */
+/** Кнопка-колокольчик со счётчиком непрочитанных и списком последних уведомлений. Отдельной страницы у них нет (ADR 0027). */
 export function NotificationBellPopover({ summary }: { summary: Summary }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
@@ -46,20 +45,16 @@ export function NotificationBellPopover({ summary }: { summary: Summary }) {
             </span>
           )}
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-96 gap-3 p-4">
+        <PopoverContent
+          align="end"
+          className="max-h-[min(var(--available-height),40rem)] w-96 gap-3 p-4"
+        >
           <PopoverTitle>{t.recent}</PopoverTitle>
           <RecentList
             summary={summary}
             onNavigate={() => setOpen(false)}
             onRetry={() => router.refresh()}
           />
-          <Link
-            href="/notifications"
-            onClick={() => setOpen(false)}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            {t.openAll}
-          </Link>
         </PopoverContent>
       </Popover>
       {/* Всегда в разметке: скринридер сам прочитает новое число, когда оно изменится. */}
@@ -80,12 +75,10 @@ function RecentList({ summary, onNavigate, onRetry }: RecentListProps) {
     return <EmptyState icon={BellIcon} title={t.emptyTitle} description={t.emptyDescription} />;
   }
   return (
-    <ul className="flex flex-col divide-y">
-      {summary.items.map((item) => (
-        <li key={item.id} className="py-3 first:pt-0 last:pb-0">
-          <NotificationContent item={item} onNavigate={onNavigate} />
-        </li>
-      ))}
-    </ul>
+    <NotificationList
+      items={summary.items}
+      hasUnread={summary.unread > 0}
+      onNavigate={onNavigate}
+    />
   );
 }

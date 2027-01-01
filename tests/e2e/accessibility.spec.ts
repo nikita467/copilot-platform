@@ -42,7 +42,6 @@ const SCREENS = [
   "/knowledge?view=graph",
   `/knowledge/${KNOWLEDGE_IDS.release}`,
   `/knowledge/${KNOWLEDGE_IDS.caseComplaints}`,
-  "/notifications",
   "/settings",
   "/settings/team",
 ];
@@ -75,6 +74,26 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
           await page.goto(screen);
           await expectAccessible(page, screen);
         });
+      }
+    });
+
+    test("список под колокольчиком без нарушений, на телефоне помещается в экран", async ({
+      page,
+    }) => {
+      const t = messages.Notifications;
+      await loginAs(page, "nikita", "/dashboard");
+      for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 667 });
+        await page.getByRole("button", { name: new RegExp(`^${t.bell}`) }).click();
+        const popover = page.getByRole("dialog", { name: t.recent });
+        await expect(popover.getByRole("listitem").first()).toBeVisible();
+        await expectAccessible(page, `колокольчик, ширина ${width}`);
+        const box = await popover.boundingBox();
+        expect(box?.x).toBeGreaterThanOrEqual(0);
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+        expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(667);
+        await page.keyboard.press("Escape");
+        await expect(popover).toBeHidden();
       }
     });
 

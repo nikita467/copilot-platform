@@ -13,9 +13,6 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-export const NOTIFICATION_FILTERS = ["unread", "all"] as const;
-export type NotificationFilter = (typeof NOTIFICATION_FILTERS)[number];
-
 export const NOTIFICATION_TITLE_MAX_LENGTH = 300;
 export const NOTIFICATION_BODY_MAX_LENGTH = 1000;
 
@@ -33,6 +30,5 @@ export type NotificationItem = {
   createdAt: Date;
 };
 
-export type NotificationCounts = { total: number; unread: number };
-
-export type NotificationList = { items: NotificationItem[]; counts: NotificationCounts };
+/** unread — по всем уведомлениям человека, а не только по тем, что в списке. */
+export type NotificationSummary = { items: NotificationItem[]; unread: number };

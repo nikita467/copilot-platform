@@ -10,7 +10,11 @@ const nextConfig: NextConfig = {
   },
   // Главная пока ведёт на дашборд. Редирект временный: потом здесь может появиться своя страница.
   async redirects() {
-    return [{ source: "/", destination: "/dashboard", permanent: false }];
+    return [
+      { source: "/", destination: "/dashboard", permanent: false },
+      // Страницы уведомлений больше нет (ADR 0027). Параметр ?proposal=… из старых ссылок сохранится.
+      { source: "/notifications", destination: "/dashboard", permanent: false },
+    ];
   },
   turbopack: {
     rules: {

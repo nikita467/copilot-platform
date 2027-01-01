@@ -9,7 +9,7 @@ import {
 } from "@/components/shared/app-shell/nav-items";
 
 describe("NAV_ITEMS", () => {
-  it("содержит 10 разделов в нужном порядке", () => {
+  it("содержит 9 разделов в нужном порядке", () => {
     expect(NAV_ITEMS.map((item) => item.label)).toEqual([
       "Дашборд",
       "Задачи",
@@ -19,7 +19,6 @@ describe("NAV_ITEMS", () => {
       "AI-сервисы",
       "Комнаты",
       "База знаний",
-      "Уведомления",
       "Настройки",
     ]);
   });
