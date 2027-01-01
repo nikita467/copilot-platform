@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 
 import { runAiServiceAction } from "@/app/(app)/ai-services/actions";
 import type { RunAiServiceState } from "@/app/(app)/ai-services/run-state";
+import { AiServiceCases } from "@/components/shared/ai-services/ai-service-cases";
 import { AiServiceProposals } from "@/components/shared/ai-services/ai-service-proposals";
 import { AiServiceResultText } from "@/components/shared/ai-services/ai-service-result";
 import { ErrorState } from "@/components/shared/error-state";
@@ -105,6 +106,7 @@ export function AiServiceRunner({ serviceId, name, disabledReason }: AiServiceRu
         {/* Область тоже есть всегда. Кнопки — снаружи: их зачитывать не нужно. */}
         <div aria-live="polite">{result && <AiServiceResultText result={result} />}</div>
         {done && <AiServiceProposals proposals={done.proposals} note={done.proposalsNote} />}
+        {done && <AiServiceCases cases={done.cases} />}
         {result?.suggestedTask && (
           <div>
             <NewTaskButton label={t.createTask} initialTitle={result.suggestedTask.title} />

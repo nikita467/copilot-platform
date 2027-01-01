@@ -296,6 +296,7 @@ describe("разбор", () => {
           links: [],
           review: null,
           authorId: "m1",
+          anomaly: { product: "payments", key: "conversion", day: "2026-12-14" },
           version: "v1",
         }}
         canEdit={false}
@@ -308,6 +309,7 @@ describe("разбор", () => {
       "Результат",
     ]);
     expect(screen.getByText("Починили")).toBeTruthy();
+    expect(screen.getByText("Платежи, конверсия, 14 дек.")).toBeTruthy();
     expect(screen.getAllByText(t.case.empty)).toHaveLength(1);
   });
 });
@@ -323,10 +325,12 @@ it("запись: правка — только если роль может, и
     links: [],
     review: null,
     authorId: "m1",
+    anomaly: null,
     version: "v1",
   };
   const { rerender } = render(<EntryDetails entry={entry} canEdit reviewerId={null} />);
   expect(screen.getByRole("button")).toBeTruthy();
+  expect(screen.queryByText(`${t.anomaly}:`)).toBeNull();
   expect(screen.queryByText(messages.Auth.readOnly)).toBeNull();
 
   rerender(<EntryDetails entry={entry} canEdit={false} reviewerId={null} />);

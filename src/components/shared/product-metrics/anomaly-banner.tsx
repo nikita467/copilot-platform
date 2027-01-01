@@ -4,14 +4,14 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDueDate, formatPoints } from "@/lib/format";
 import messages from "@/messages/ru.json";
-import { describeAnomaly } from "@/modules/metrics/describe-anomaly";
+import { describeAnomaly, describeAnomalyRef } from "@/modules/metrics/describe-anomaly";
 import type { MetricCheck } from "@/modules/metrics/types";
 
 const t = messages.MetricAnomaly;
 
 type AnomalyBannerProps = {
   /** Только аномалии. Пустой список — баннера нет. */
-  anomalies: MetricCheck[];
+  anomalies: (MetricCheck & { caseId: string | null })[];
   /** Куда ведёт кнопка — передаёт страница, чтобы компонент не знал про маршруты. */
   href: string;
   linkText: string;
@@ -42,6 +42,19 @@ export function AnomalyBanner({ anomalies, href, linkText }: AnomalyBannerProps)
                   </span>
                 )}
                 , {formatDueDate(anomaly.day)}
+                {anomaly.caseId !== null && (
+                  <>
+                    {" "}
+                    <Link
+                      href={`/knowledge/${anomaly.caseId}`}
+                      className="rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                    >
+                      {t.openCase}
+                      {/* Ссылок может быть несколько: скринридеру нужно, о какой метрике эта. */}
+                      <span className="sr-only">: {describeAnomalyRef(anomaly)}</span>
+                    </Link>
+                  </>
+                )}
               </li>
             ))}
           </ul>

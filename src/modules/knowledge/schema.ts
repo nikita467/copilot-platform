@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  date,
   index,
   pgEnum,
   pgTable,
@@ -19,6 +20,7 @@ import {
   KNOWLEDGE_ENTRY_TYPES,
   KNOWLEDGE_LINK_TYPES,
 } from "@/modules/knowledge/types";
+import { metricProduct, monitoredMetric } from "@/modules/metrics/schema";
 import { tasks } from "@/modules/tasks/schema";
 import { teamMembers } from "@/modules/team/schema";
 
@@ -45,9 +47,23 @@ export const knowledgeEntries = pgTable(
     // «Проверено» (ADR 0026): любая правка записи снимает отметку.
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     reviewedById: uuid("reviewed_by_id").references(() => teamMembers.id),
+    // Какую аномалию разбирали (ADR 0021). У остальных записей пусто.
+    anomalyProduct: metricProduct("anomaly_product"),
+    anomalyMetric: monitoredMetric("anomaly_metric"),
+    anomalyDay: date("anomaly_day"),
   },
   (table) => [
     index("knowledge_entries_type_idx").on(table.type),
+    // У аномалии один разбор. Записи без аномалии друг другу не мешают: null не равен null.
+    uniqueIndex("knowledge_entries_anomaly_unique")
+      .on(table.anomalyProduct, table.anomalyMetric, table.anomalyDay)
+      .where(sql`${table.deletedAt} is null`),
+    check(
+      "knowledge_entries_anomaly_complete",
+      sql`num_nonnulls(${table.anomalyProduct}, ${table.anomalyMetric}, ${table.anomalyDay}) = 0
+        or (num_nonnulls(${table.anomalyProduct}, ${table.anomalyMetric}, ${table.anomalyDay}) = 3
+          and ${table.type}::text = 'case')`,
+    ),
     check(
       "knowledge_entries_title_length",
       sql`char_length(${table.title}) between 1 and ${sql.raw(String(ENTRY_TITLE_MAX_LENGTH))}`,

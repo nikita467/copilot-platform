@@ -131,6 +131,33 @@ describe("объяснение аномалии", () => {
     expect(suggestions).toEqual([]);
   });
 
+  it("заготовка разбора: цифры, потеря и причины с пометкой «не доказано»", () => {
+    const { caseDrafts } = explainAnomaly(build(drop));
+    expect(caseDrafts).toHaveLength(1);
+    const { anomaly, title, problem } = caseDrafts![0];
+    expect(anomaly).toEqual({ product: "payments", key: "conversion", day: "2026-12-14" });
+    expect(title).toBe("Разбор: платежи, конверсия, 14 дек.");
+    const [what, loss, causes] = problem.split("\n\n");
+    expect(what).toBe("Платежи, конверсия: 51% вместо обычных 61,8%, 14 дек.");
+    expect(loss).toMatch(/^Где потеря:\n— Отправили из открывших экран: 53,2%/);
+    expect(causes).toMatch(/^Возможные причины, не доказано:\n— /);
+    expect(causes).toContain("«Баг с историей переводов»");
+    // Менее вероятные и совет передать задачу в разбор не попадают.
+    expect(problem).not.toContain("Менее вероятно");
+    expect(problem).not.toContain("Тёмная тема");
+  });
+
+  it("у каждой аномалии своя заготовка; чужие гипотезы в неё не попадают", () => {
+    const transfers = { check: { ...CHECK, product: "transfers" as const }, funnel: FUNNEL };
+    const { caseDrafts } = explainAnomaly(build([...drop, transfers]));
+    expect(caseDrafts?.map(({ title }) => title)).toEqual([
+      "Разбор: платежи, конверсия, 14 дек.",
+      "Разбор: переводы, конверсия, 14 дек.",
+    ]);
+    expect(caseDrafts?.[1].problem).not.toContain("Возможные причины");
+    expect(explainAnomaly(build([])).caseDrafts).toBeUndefined();
+  });
+
   it("объяснять нечего — так и говорит", () => {
     const empty = build([]);
     const normal = { ...CHECK, isAnomaly: false };

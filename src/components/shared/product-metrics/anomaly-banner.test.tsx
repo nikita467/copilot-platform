@@ -11,7 +11,7 @@ const t = messages.MetricAnomaly;
 
 afterEach(cleanup);
 
-const drop: MetricCheck = {
+const drop: MetricCheck & { caseId: string | null } = {
   product: "payments",
   key: "conversion",
   day: "2026-12-28",
@@ -19,10 +19,11 @@ const drop: MetricCheck = {
   usual: 61.8,
   change: -10.8,
   isAnomaly: true,
+  caseId: null,
 };
 
 it("говорит что, насколько, от какого уровня и когда; кнопка ведёт по адресу", () => {
-  const failed: MetricCheck = { ...drop, key: "failed", value: 4.9, usual: 4, change: 0.9 };
+  const failed = { ...drop, key: "failed" as const, value: 4.9, usual: 4, change: 0.9 };
   render(<AnomalyBanner anomalies={[drop, failed]} href="/ai-services/1" linkText={t.explain} />);
   expect(screen.getByRole("region", { name: t.title })).toBeTruthy();
   expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
@@ -31,6 +32,14 @@ it("говорит что, насколько, от какого уровня и
   ]);
   expect(screen.getByText(/цифры выдуманы/)).toBeTruthy();
   expect(screen.getByRole("link", { name: t.explain }).getAttribute("href")).toBe("/ai-services/1");
+});
+
+it("разбор уже есть — у этой аномалии ссылка на него с названием метрики", () => {
+  const failed = { ...drop, key: "failed" as const, caseId: "e1" };
+  render(<AnomalyBanner anomalies={[drop, failed]} href="/x" linkText={t.open} />);
+  const links = screen.getAllByRole("link", { name: /Открыть разбор/ });
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(["/knowledge/e1"]);
+  expect(links[0].textContent).toBe("Открыть разбор: Платежи, доля отказов, 28 дек.");
 });
 
 it("аномалий нет — нет и баннера", () => {

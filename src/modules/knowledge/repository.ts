@@ -14,6 +14,7 @@ import {
 import type { EntryColumns } from "@/modules/knowledge/entry-content";
 import { NO_REVIEW, type ReviewColumns } from "@/modules/knowledge/entry-review";
 import type { KnowledgeEntryType, LinkTarget } from "@/modules/knowledge/types";
+import type { AnomalyRef } from "@/modules/metrics/types";
 import { tasks } from "@/modules/tasks/schema";
 import { teamMembers } from "@/modules/team/schema";
 
@@ -100,6 +101,33 @@ export async function insertEntry(
 ): Promise<KnowledgeEntryRow> {
   const [inserted] = await tx.insert(knowledgeEntries).values(row).returning();
   return inserted;
+}
+
+/** Создаёт разбор аномалии. undefined — он уже есть: два одновременных запроса не создадут два. */
+export async function insertAnomalyCase(
+  tx: DbTransaction,
+  row: NewKnowledgeEntryRow,
+): Promise<KnowledgeEntryRow | undefined> {
+  const [inserted] = await tx
+    .insert(knowledgeEntries)
+    .values(row)
+    .onConflictDoNothing()
+    .returning();
+  return inserted;
+}
+
+export async function listAnomalyCases(anomalies: AnomalyRef[]): Promise<KnowledgeEntryRow[]> {
+  const isOneOf = anomalies.map(({ product, key, day }) =>
+    and(
+      eq(knowledgeEntries.anomalyProduct, product),
+      eq(knowledgeEntries.anomalyMetric, key),
+      eq(knowledgeEntries.anomalyDay, day),
+    ),
+  );
+  return getDb()
+    .select()
+    .from(knowledgeEntries)
+    .where(and(isNull(knowledgeEntries.deletedAt), or(...isOneOf)));
 }
 
 /** Меняет содержание и снимает «Проверено»: проверяли прежний текст. */

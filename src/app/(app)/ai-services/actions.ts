@@ -6,9 +6,28 @@ import { getCurrentActor } from "@/lib/current-member";
 import { logActionError } from "@/lib/log-action-error";
 import { runAiService } from "@/modules/ai-services/service";
 
+import { can, type Actor } from "@/modules/auth/permissions";
+import {
+  toAnomalyKey,
+  type AnomalyCaseDraft,
+  type AnomalyCaseView,
+} from "@/modules/knowledge/anomaly-case";
+import { findAnomalyCases } from "@/modules/knowledge/anomaly-case-service";
+
 import { describePausedAgents, toProposalView } from "../assistant/proposal-view";
 import { parseAiServiceId } from "./query";
 import type { RunAiServiceState } from "./run-state";
+
+/** Заготовку без готового разбора видит только тот, кто может его сохранить. */
+async function toCaseViews(
+  drafts: AnomalyCaseDraft[],
+  role: Actor["role"],
+): Promise<AnomalyCaseView[]> {
+  const saved = await findAnomalyCases(drafts.map(({ anomaly }) => anomaly));
+  return drafts
+    .map((draft) => ({ ...draft, entryId: saved.get(toAnomalyKey(draft.anomaly)) ?? null }))
+    .filter(({ entryId }) => entryId !== null || can(role, "knowledge.edit"));
+}
 
 // Контроллер кнопки «Запустить»: проверяет вход и зовёт сервис. В базу не ходит.
 
@@ -27,9 +46,11 @@ export async function runAiServiceAction(rawId: string): Promise<RunAiServiceSta
     if (run.outcome === "disabled") return { status: "disabled", reason: run.reason };
     // Новое предложение видно и на странице команды.
     if (run.proposals.length > 0) revalidatePath("/team");
+    const { caseDrafts = [], ...result } = run.result;
     return {
       status: "done",
-      result: run.result,
+      result,
+      cases: await toCaseViews(caseDrafts, actor.role),
       proposals: run.proposals.map((proposal) => toProposalView(proposal, actor.role)),
       proposalsNote: describePausedAgents(run.pausedAgents, actor.role).join(" ") || null,
     };

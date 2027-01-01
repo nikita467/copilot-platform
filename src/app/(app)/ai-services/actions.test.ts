@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runAiService } from "@/modules/ai-services/service";
 import type { AiServiceResult } from "@/modules/ai-services/types";
+import { findAnomalyCases } from "@/modules/knowledge/anomaly-case-service";
 import type { Proposal } from "@/modules/proposals/types";
 
 import { runAiServiceAction } from "./actions";
@@ -11,6 +12,7 @@ const revalidatePath = vi.hoisted(() => vi.fn());
 vi.mock("next/cache", () => ({ revalidatePath }));
 const ME = vi.hoisted(() => ({ memberId: "me", role: "member" }) as const);
 vi.mock("@/lib/current-member", () => ({ getCurrentActor: async () => ME }));
+vi.mock("@/modules/knowledge/anomaly-case-service", () => ({ findAnomalyCases: vi.fn() }));
 vi.mock("@/modules/ai-services/service", () => ({ runAiService: vi.fn() }));
 
 const ID = "a1000000-0000-4000-8000-000000000001";
@@ -19,6 +21,7 @@ const run = vi.mocked(runAiService);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(findAnomalyCases).mockResolvedValue(new Map());
 });
 
 describe("runAiServiceAction", () => {
@@ -29,6 +32,7 @@ describe("runAiServiceAction", () => {
       result: RESULT,
       proposals: [],
       proposalsNote: null,
+      cases: [],
     });
     expect(run).toHaveBeenCalledWith(ID, ME);
     expect(revalidatePath).toHaveBeenCalledWith("/ai-services", "layout");
@@ -48,6 +52,28 @@ describe("runAiServiceAction", () => {
       proposalsNote: "Планировщик на паузе, поэтому новых предложений нет.",
     });
     expect(revalidatePath).toHaveBeenCalledWith("/team");
+  });
+
+  it("разборы аномалий: готовый — с id, остальные — заготовкой", async () => {
+    const anomaly = { product: "payments", key: "conversion", day: "2026-12-14" } as const;
+    const draft = { anomaly, title: "Разбор", problem: "Текст" };
+    const second = { ...draft, anomaly: { ...anomaly, key: "failed" as const } };
+    vi.mocked(findAnomalyCases).mockResolvedValue(
+      new Map([["payments:conversion:2026-12-14", "e1"]]),
+    );
+    run.mockResolvedValue({
+      outcome: "done",
+      result: { ...RESULT, caseDrafts: [draft, second] },
+      proposals: [],
+      pausedAgents: [],
+    });
+    expect(await runAiServiceAction(ID)).toMatchObject({
+      result: RESULT,
+      cases: [
+        { ...draft, entryId: "e1" },
+        { ...second, entryId: null },
+      ],
+    });
   });
 
   it("выключенный — причина", async () => {

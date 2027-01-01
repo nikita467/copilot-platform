@@ -2,9 +2,10 @@ import { sql } from "drizzle-orm";
 import { bigint, check, date, integer, pgEnum, pgTable, unique } from "drizzle-orm/pg-core";
 
 import { baseColumns } from "@/lib/db/columns";
-import { METRIC_PRODUCTS } from "@/modules/metrics/types";
+import { METRIC_PRODUCTS, MONITORED_METRIC_KEYS } from "@/modules/metrics/types";
 
 export const metricProduct = pgEnum("metric_product", METRIC_PRODUCTS);
+export const monitoredMetric = pgEnum("monitored_metric", MONITORED_METRIC_KEYS);
 
 /**
  * Счётчики продукта за день (ADR 0019). Храним количества, а не проценты: доли за любой период

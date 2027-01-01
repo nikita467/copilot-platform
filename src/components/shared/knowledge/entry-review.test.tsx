@@ -24,6 +24,7 @@ const ENTRY: KnowledgeEntryCard = {
   authorId: "author",
   authorName: "Алина",
   createdAt: "2026-12-15T12:00:00.000Z",
+  anomaly: null,
   version: "v1",
   review: null,
   links: [],
@@ -69,8 +70,8 @@ it("самопроверка: предупреждает до нажатия и 
 });
 
 it("недописанный разбор: вместо кнопки объяснение", () => {
-  const { id, title, authorId, authorName, createdAt, version, review, links } = ENTRY;
-  const base = { id, title, authorId, authorName, createdAt, version, review, links };
+  const { id, title, authorId, authorName, createdAt, anomaly, version, review, links } = ENTRY;
+  const base = { id, title, authorId, authorName, createdAt, anomaly, version, review, links };
   const entry = { ...base, type: "case", problem: "Проблема", actions: "Починили" } as const;
   const { rerender } = render(
     <EntryReviewSection entry={{ ...entry, result: null }} reviewerId="other" />,
