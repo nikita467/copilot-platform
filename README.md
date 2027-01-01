@@ -70,9 +70,12 @@
 ### База знаний
 
 - Решения, исследования, метрики и договорённости со связями между собой, с задачами и агентами.
+- Разборы: проблема, что сделали и результат. Незаполненное поле видно сразу.
 - Те же связи видны на графе, им можно управлять с клавиатуры.
 
-![Граф базы знаний: метрики, исследования, решения и договорённости связаны с задачами](docs/images/graph.png)
+![Разбор «Оплата не проходила с первого раза»: проблема, что сделали и результат, ниже связанные задача и метрика](docs/images/case.png)
+
+![Граф базы знаний целиком: метрики, исследования, разборы, решения и договорённости связаны с задачами и агентами](docs/images/graph.png)
 
 ### Остальное
 
@@ -184,7 +187,7 @@
 
 - **Основа:** [Drizzle ORM](docs/decisions/0001-drizzle-orm.md), [журнал изменений](docs/decisions/0002-audit-log.md), [страницы «не найдено»](docs/decisions/0003-not-found-status.md)
 - **Ассистент и AI-сервисы:** [ассистент предлагает, человек подтверждает](docs/decisions/0005-assistant-proposals.md), [AI-сервисы внутри платформы](docs/decisions/0006-ai-services.md)
-- **База знаний:** [записи и связи](docs/decisions/0007-knowledge-base.md), [граф](docs/decisions/0008-knowledge-graph.md)
+- **База знаний:** [записи и связи](docs/decisions/0007-knowledge-base.md), [граф](docs/decisions/0008-knowledge-graph.md), [разборы](docs/decisions/0025-knowledge-cases.md)
 - **Комнаты:** [повестка и голосование](docs/decisions/0009-rooms.md), [доска ретро](docs/decisions/0010-retro-board.md), [итоги комнаты](docs/decisions/0011-room-outcomes.md)
 - **Спринты:** [даты, задачи и закрытие](docs/decisions/0022-sprints.md), [работа по дням](docs/decisions/0023-sprint-day-view.md), [остаток часов](docs/decisions/0024-sprint-burndown.md)
 - **Вход и команда:** [вход и роли](docs/decisions/0012-auth-and-roles.md), [защита от подбора пароля](docs/decisions/0013-login-throttle.md), [настройки](docs/decisions/0015-settings.md)
