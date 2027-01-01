@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, useTransition } from "react";
+import { useCallback, useId, useRef, useState, useTransition } from "react";
 
 import { removeLinkAction } from "@/app/(app)/knowledge/actions";
 import { LinkForm } from "@/components/shared/knowledge/link-form";
@@ -10,8 +10,6 @@ import messages from "@/messages/ru.json";
 import type { KnowledgeLink, LinkTargets } from "@/modules/knowledge/types";
 
 const t = messages.Knowledge.links;
-
-const HEADING_ID = "knowledge-related";
 
 type RelatedSectionProps = {
   entryId: string;
@@ -25,6 +23,8 @@ type Message = { text: string; isError: boolean };
 export function RelatedSection({ entryId, links, targets }: RelatedSectionProps) {
   const [message, setMessage] = useState<Message | null>(null);
   const [removing, startRemoving] = useTransition();
+  // У каждой страницы свой: прошлые Next.js держит скрытыми в разметке.
+  const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const clearMessage = useCallback(() => setMessage(null), []);
@@ -50,12 +50,12 @@ export function RelatedSection({ entryId, links, targets }: RelatedSectionProps)
 
   return (
     <section
-      aria-labelledby={HEADING_ID}
+      aria-labelledby={headingId}
       className="flex flex-col gap-4 rounded-xl border bg-card p-6 text-sm text-card-foreground"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
-          id={HEADING_ID}
+          id={headingId}
           ref={headingRef}
           tabIndex={-1}
           className="rounded-sm text-base font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring"

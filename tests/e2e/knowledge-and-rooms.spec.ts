@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { fillTemplate } from "@/lib/fill-template";
 import messages from "@/messages/ru.json";
+import { KNOWLEDGE_IDS } from "@/seed/demo-knowledge";
 
 import { loginAs } from "./support/login";
 import { uniqueName } from "./support/unique-name";
@@ -59,6 +60,29 @@ test("Алина пишет разбор: сначала проблема, ре�
 
   await page.goto("/knowledge?type=case");
   await expect(page.getByRole("link", { name: title })).toBeVisible();
+});
+
+test("после перехода между записями у полей «Добавить связь» есть подписи", async ({ page }) => {
+  const t = messages.Knowledge.links;
+  await loginAs(page, "alina", `/knowledge/${KNOWLEDGE_IDS.caseMockups}`);
+  const main = page.getByRole("main");
+  const type = main.getByRole("combobox", { name: t.fields.type });
+  await expect(type).toBeVisible();
+
+  // Прошлую страницу Next.js оставляет скрытой в разметке: её форма не должна забрать подписи.
+  await main.getByRole("link", { name: "Решение: новый онбординг в три шага" }).click();
+  await expect(page).toHaveURL(`/knowledge/${KNOWLEDGE_IDS.onboarding}`);
+  await expect(type).toBeVisible();
+  const target = main.getByRole("combobox", { name: t.fields.target });
+  for (const field of [type, target]) {
+    // Ровно одна подпись: с одинаковыми id поле собирало бы и подписи скрытых форм.
+    expect(await field.evaluate((select: HTMLSelectElement) => select.labels.length)).toBe(1);
+  }
+
+  // Ошибка ставит фокус на поле открытой страницы, а не скрытой.
+  await main.getByRole("button", { name: t.submit, exact: true }).click();
+  await expect(main.getByText(t.errors.target)).toBeVisible();
+  await expect(target).toBeFocused();
 });
 
 test("Алина создаёт комнату: она ведущая, Мария приглашена", async ({ page }) => {
