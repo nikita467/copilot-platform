@@ -200,8 +200,14 @@ describe("остаток часов", () => {
       expect(planned.hours).toBeGreaterThan(0);
       expect(days).toHaveLength(10);
     }
-    // В «Спринте 25» «Тёмную тему» убрали, а три задачи добавили по ходу.
-    expect(await burndown(CURRENT)).toMatchObject({ added: { tasks: 3 }, removed: { tasks: 1 } });
+    // В «Спринте 25» «Тёмную тему» убрали. Добавленных по ходу две или три: в понедельник
+    // и вторник первая из них попадает ещё в планирование. Сверяем с пометками в списке задач.
+    const marked = (await view(CURRENT)).tasks.filter(({ addedLater }) => addedLater).length;
+    expect(marked).toBeGreaterThanOrEqual(2);
+    expect(await burndown(CURRENT)).toMatchObject({
+      added: { tasks: marked },
+      removed: { tasks: 1 },
+    });
   });
 
   it("«Готово» снимает часы задачи, возврат в работу возвращает", async () => {
