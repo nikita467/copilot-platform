@@ -109,6 +109,10 @@ it("снимает отметку; отказ и обрыв сети видны"
 });
 
 it("список: отметка только у проверенных", () => {
-  render(<EntryList entries={[ENTRY, { ...REVIEWED, id: "e2" }]} />);
+  render(
+    <EntryList
+      entries={[ENTRY, { ...REVIEWED, id: "e2" }].map((entry) => ({ ...entry, caseExcerpt: null }))}
+    />,
+  );
   expect(screen.getAllByText(t.reviewed)).toHaveLength(1);
 });

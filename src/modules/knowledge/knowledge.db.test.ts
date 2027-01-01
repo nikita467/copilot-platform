@@ -309,6 +309,27 @@ describe("разбор", () => {
     ]);
   });
 
+  it("в списке — начало полей, после правки новое; у остальных записей его нет", async () => {
+    const id = await createEntry({ ...CASE, problem: "Раз\nДва" }, AS_ME);
+    const excerpts = async () =>
+      new Map(
+        (await getKnowledgeEntries({ type: null, query: "" })).items.map((item) => [
+          item.id,
+          item.caseExcerpt,
+        ]),
+      );
+    const before = await excerpts();
+    expect(before.get(id)).toEqual({ problem: "Раз Два", actions: null, result: null });
+    expect(before.get(IDS.release)).toBeNull();
+
+    await updateKnowledgeEntry(id, { ...CASE, result: "Итог" }, AS_ME);
+    expect((await excerpts()).get(id)).toEqual({
+      problem: CASE.problem,
+      actions: null,
+      result: "Итог",
+    });
+  });
+
   it("поле можно снова очистить", async () => {
     const id = await createEntry({ ...CASE, result: "Рано радовались" }, AS_ME);
     expect(await updateKnowledgeEntry(id, CASE, AS_ME)).toBe("updated");

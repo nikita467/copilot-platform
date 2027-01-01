@@ -7,6 +7,7 @@ import { fromAnomalyColumns } from "@/modules/knowledge/anomaly-case";
 import { toAuditFields, toEntryColumns, toEntryContent } from "@/modules/knowledge/entry-content";
 import type { EntryInput } from "@/modules/knowledge/entry-form-schema";
 import { isSelfReview, NO_REVIEW, toReviewAuditFields } from "@/modules/knowledge/entry-review";
+import { toCaseExcerpt } from "@/modules/knowledge/excerpt";
 import type { LinkInput } from "@/modules/knowledge/link-form-schema";
 import { toTargetColumns } from "@/modules/knowledge/link-target";
 import {
@@ -51,13 +52,18 @@ function toReview(row: EntryWithAuthor): EntryReview | null {
   };
 }
 
-const toListItem = (row: EntryWithAuthor): KnowledgeEntryListItem => ({
+const toHead = (row: EntryWithAuthor) => ({
   id: row.id,
   title: row.title,
   type: row.type,
   authorName: row.authorName,
   createdAt: row.createdAt.toISOString(),
   review: toReview(row),
+});
+
+const toListItem = (row: EntryWithAuthor): KnowledgeEntryListItem => ({
+  ...toHead(row),
+  caseExcerpt: toCaseExcerpt(toEntryContent(row)),
 });
 
 type EntryFilter = { type: KnowledgeEntryType | null; query: string };
@@ -105,7 +111,7 @@ export async function getKnowledgeEntryCard(id: string): Promise<KnowledgeEntryC
   const [row, links] = await Promise.all([findEntryWithAuthor(id), listEntryLinks(id)]);
   if (!row) return null;
   return {
-    ...toListItem(row),
+    ...toHead(row),
     ...toEntryContent(row),
     links: toLinks(links, id),
     authorId: row.authorId,
