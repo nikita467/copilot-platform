@@ -179,7 +179,13 @@ describe("форма записи", () => {
   });
 
   it("правка: в форме текущие поля, после сохранения — подтверждение", async () => {
-    const entry = { id: "e1", title: "Релиз", type: "agreement", body: "Раз\nДва" } as const;
+    const entry = {
+      id: "e1",
+      title: "Релиз",
+      type: "agreement",
+      body: "Раз\nДва",
+      review: null,
+    } as const;
     vi.mocked(updateEntryAction).mockResolvedValue({
       ...initialEntryFormState({}),
       savedId: "e1",
@@ -250,7 +256,10 @@ describe("разбор", () => {
     const user = userEvent.setup();
     const content = { type: "case", problem: "Проблема", actions: null, result: "Итог" } as const;
     const { rerender } = render(
-      <EditEntryButton key="case" entry={{ id: "e1", title: "Разбор", ...content }} />,
+      <EditEntryButton
+        key="case"
+        entry={{ id: "e1", title: "Разбор", review: null, ...content }}
+      />,
     );
     await user.click(screen.getByRole("button", { name: t.form.edit }));
     await screen.findByRole("dialog");
@@ -264,7 +273,7 @@ describe("разбор", () => {
     rerender(
       <EditEntryButton
         key="text"
-        entry={{ id: "e2", title: "Релиз", type: "agreement", body: "Текст" }}
+        entry={{ id: "e2", title: "Релиз", type: "agreement", body: "Текст", review: null }}
       />,
     );
     await user.click(screen.getByRole("button", { name: t.form.edit }));
@@ -285,8 +294,12 @@ describe("разбор", () => {
           authorName: "Алина",
           createdAt: "2026-12-15T12:00:00.000Z",
           links: [],
+          review: null,
+          authorId: "m1",
+          version: "v1",
         }}
         canEdit={false}
+        reviewerId={null}
       />,
     );
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
@@ -308,12 +321,15 @@ it("запись: правка — только если роль может, и
     authorName: "Алина",
     createdAt: "2026-12-15T12:00:00.000Z",
     links: [],
+    review: null,
+    authorId: "m1",
+    version: "v1",
   };
-  const { rerender } = render(<EntryDetails entry={entry} canEdit />);
+  const { rerender } = render(<EntryDetails entry={entry} canEdit reviewerId={null} />);
   expect(screen.getByRole("button")).toBeTruthy();
   expect(screen.queryByText(messages.Auth.readOnly)).toBeNull();
 
-  rerender(<EntryDetails entry={entry} canEdit={false} />);
+  rerender(<EntryDetails entry={entry} canEdit={false} reviewerId={null} />);
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.getByText(messages.Auth.readOnly)).toBeTruthy();
 });

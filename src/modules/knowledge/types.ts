@@ -40,6 +40,15 @@ export type CaseContent = {
 /** Содержание записи: у разбора свои поля, у остальных типов — текст. */
 export type EntryContent = TextContent | CaseContent;
 
+/** Отметка «Проверено» (ADR 0026). */
+export type EntryReview = {
+  reviewerName: string;
+  /** Время в ISO. */
+  reviewedAt: string;
+  /** Запись проверил её же автор. */
+  isSelfReview: boolean;
+};
+
 export type KnowledgeEntryListItem = {
   id: string;
   title: string;
@@ -47,6 +56,8 @@ export type KnowledgeEntryListItem = {
   authorName: string;
   /** Время в ISO, чтобы его можно было отдать и в браузер. */
   createdAt: string;
+  /** null — ещё не проверили или после проверки запись изменили. */
+  review: EntryReview | null;
 };
 
 export type LinkTarget = { kind: LinkTargetKind; id: string };
@@ -64,6 +75,9 @@ export type KnowledgeLink = {
 export type KnowledgeEntryCard = KnowledgeEntryListItem &
   EntryContent & {
     links: KnowledgeLink[];
+    authorId: string;
+    /** Какой текст видит человек: «Проверено» ставится только ему, а не более новому. */
+    version: string;
   };
 
 /** Из чего выбирать при добавлении связи. */

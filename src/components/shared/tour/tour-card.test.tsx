@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fillTemplate } from "@/lib/fill-template";
 import messages from "@/messages/ru.json";
-import type { TourStep } from "@/modules/tour/steps";
+import type { TourStep, TourTargets } from "@/modules/tour/steps";
 
 import { StartTourButton } from "./start-tour-button";
 import { TourCard } from "./tour-card";
@@ -17,11 +17,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 const t = messages.Tour;
-const TARGETS = { taskId: "t2", roomId: "r1" };
+const TARGETS = { taskId: "t2", roomId: "r1", entryId: "e1" };
 const fetchMock = vi.fn<typeof fetch>();
 const scrollIntoView = vi.fn();
 
-const page = (targets = TARGETS as { taskId: string | null; roomId: string | null }) => (
+const page = (targets: TourTargets = TARGETS) => (
   <>
     <StartTourButton />
     <main id="main-content" tabIndex={-1} />
@@ -66,7 +66,7 @@ describe("переходы", () => {
   it("«Дальше» и «Назад» открывают соседние шаги", async () => {
     openStep("suggest");
     render(page());
-    expect(screen.getByText(fillTemplate(t.progress, { step: 3, total: 7 }))).toBeDefined();
+    expect(screen.getByText(fillTemplate(t.progress, { step: 3, total: 8 }))).toBeDefined();
     await userEvent.click(button(t.next));
     expect(nav.push).toHaveBeenLastCalledWith("/team?tour=confirm", { scroll: false });
     await userEvent.click(button(t.back));
@@ -83,10 +83,10 @@ describe("переходы", () => {
     expect(button(t.finish)).toBeDefined();
   });
 
-  it("демо-задачу удалили — шаг объясняет, что открыт список", () => {
-    openStep("journal");
-    render(page({ taskId: null, roomId: null }));
-    expect(screen.getByText(t.fallback.journal)).toBeDefined();
+  it.each(["journal", "room", "knowledge"] as const)("%s: демо-запись удалили", (step) => {
+    openStep(step);
+    render(page({ taskId: null, roomId: null, entryId: null }));
+    expect(screen.getByText(t.fallback[step])).toBeDefined();
   });
 });
 

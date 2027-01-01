@@ -12,13 +12,20 @@ import {
   type NewKnowledgeLinkRow,
 } from "@/modules/knowledge/schema";
 import type { EntryColumns } from "@/modules/knowledge/entry-content";
+import { NO_REVIEW, type ReviewColumns } from "@/modules/knowledge/entry-review";
 import type { KnowledgeEntryType, LinkTarget } from "@/modules/knowledge/types";
 import { tasks } from "@/modules/tasks/schema";
 import { teamMembers } from "@/modules/team/schema";
 
 // Запросы к базе знаний — только здесь. Записи и связи с deleted_at не возвращаются.
 
-export type EntryWithAuthor = KnowledgeEntryRow & { authorName: string };
+/** reviewerName — null, если запись не проверена. */
+export type EntryWithAuthor = KnowledgeEntryRow & {
+  authorName: string;
+  reviewerName: string | null;
+};
+
+const reviewer = alias(teamMembers, "reviewer");
 
 /**
  * Записи, новые сверху. `titlePattern` — готовый шаблон ILIKE (см. toContainsPattern),
@@ -29,9 +36,14 @@ export async function listEntries(
   titlePattern: string | null,
 ): Promise<EntryWithAuthor[]> {
   const rows = await getDb()
-    .select({ entry: knowledgeEntries, authorName: teamMembers.fullName })
+    .select({
+      entry: knowledgeEntries,
+      authorName: teamMembers.fullName,
+      reviewerName: reviewer.fullName,
+    })
     .from(knowledgeEntries)
     .innerJoin(teamMembers, eq(knowledgeEntries.authorId, teamMembers.id))
+    .leftJoin(reviewer, eq(knowledgeEntries.reviewedById, reviewer.id))
     .where(
       and(
         isNull(knowledgeEntries.deletedAt),
@@ -40,7 +52,7 @@ export async function listEntries(
       ),
     )
     .orderBy(desc(knowledgeEntries.createdAt), desc(knowledgeEntries.id));
-  return rows.map(({ entry, authorName }) => ({ ...entry, authorName }));
+  return rows.map(({ entry, ...names }) => ({ ...entry, ...names }));
 }
 
 export async function countEntries(): Promise<number> {
@@ -53,12 +65,19 @@ export async function countEntries(): Promise<number> {
 
 export async function findEntryWithAuthor(id: string): Promise<EntryWithAuthor | undefined> {
   const [row] = await getDb()
-    .select({ entry: knowledgeEntries, authorName: teamMembers.fullName })
+    .select({
+      entry: knowledgeEntries,
+      authorName: teamMembers.fullName,
+      reviewerName: reviewer.fullName,
+    })
     .from(knowledgeEntries)
     .innerJoin(teamMembers, eq(knowledgeEntries.authorId, teamMembers.id))
+    .leftJoin(reviewer, eq(knowledgeEntries.reviewedById, reviewer.id))
     .where(and(eq(knowledgeEntries.id, id), isNull(knowledgeEntries.deletedAt)))
     .limit(1);
-  return row && { ...row.entry, authorName: row.authorName };
+  if (!row) return undefined;
+  const { entry, ...names } = row;
+  return { ...entry, ...names };
 }
 
 /** Запись для изменения. Строка блокируется, чтобы две правки не затёрли друг друга. */
@@ -83,12 +102,24 @@ export async function insertEntry(
   return inserted;
 }
 
+/** Меняет содержание и снимает «Проверено»: проверяли прежний текст. */
 export async function updateEntryFields(
   tx: DbTransaction,
   id: string,
   patch: EntryColumns,
 ): Promise<void> {
-  await tx.update(knowledgeEntries).set(patch).where(eq(knowledgeEntries.id, id));
+  await tx
+    .update(knowledgeEntries)
+    .set({ ...patch, ...NO_REVIEW })
+    .where(eq(knowledgeEntries.id, id));
+}
+
+export async function updateEntryReview(
+  tx: DbTransaction,
+  id: string,
+  review: ReviewColumns,
+): Promise<void> {
+  await tx.update(knowledgeEntries).set(review).where(eq(knowledgeEntries.id, id));
 }
 
 const sourceEntry = alias(knowledgeEntries, "source_entry");
@@ -136,6 +167,16 @@ export async function listLinks(): Promise<KnowledgeLinkRow[]> {
     .from(knowledgeLinks)
     .where(isNull(knowledgeLinks.deletedAt))
     .orderBy(asc(knowledgeLinks.createdAt), asc(knowledgeLinks.id));
+}
+
+/** Есть ли неудалённая запись. */
+export async function findEntryId(id: string): Promise<string | null> {
+  const [row] = await getDb()
+    .select({ id: knowledgeEntries.id })
+    .from(knowledgeEntries)
+    .where(and(eq(knowledgeEntries.id, id), isNull(knowledgeEntries.deletedAt)))
+    .limit(1);
+  return row?.id ?? null;
 }
 
 /** Есть ли неудалённая цель для связи. */

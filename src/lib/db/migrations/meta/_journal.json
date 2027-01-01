@@ -141,6 +141,13 @@
       "when": 1798760024445,
       "tag": "0019_knowledge_cases",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798825653427,
+      "tag": "0020_knowledge_review",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,8 @@ export type DemoKnowledgeEntry = {
   authorId: string;
   /** Сколько часов назад от запуска seed создана запись. */
   hoursAgo: number;
+  /** Кто и когда отметил «Проверено». Нет — запись не проверена. */
+  review?: { byId: string; hoursAgo: number };
 } & EntryContent;
 
 export type DemoKnowledgeLink = {
@@ -125,6 +127,7 @@ export const DEMO_KNOWLEDGE_ENTRIES: DemoKnowledgeEntry[] = [
     result: "За неделю после исправления новых жалоб не было.",
     authorId: MEMBER_IDS.artem,
     hoursAgo: 80,
+    review: { byId: MEMBER_IDS.nikita, hoursAgo: 75 },
   },
   {
     id: ids.caseMockups,

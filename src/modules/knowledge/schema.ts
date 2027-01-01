@@ -1,5 +1,14 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgEnum, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 import { baseColumns } from "@/lib/db/columns";
 import { agents } from "@/modules/agents/schema";
@@ -33,6 +42,9 @@ export const knowledgeEntries = pgTable(
     authorId: uuid("author_id")
       .notNull()
       .references(() => teamMembers.id),
+    // «Проверено» (ADR 0026): любая правка записи снимает отметку.
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    reviewedById: uuid("reviewed_by_id").references(() => teamMembers.id),
   },
   (table) => [
     index("knowledge_entries_type_idx").on(table.type),
@@ -60,6 +72,16 @@ export const knowledgeEntries = pgTable(
         else ${table.body} is not null
           and num_nonnulls(${table.problem}, ${table.actions}, ${table.result}) = 0
         end`,
+    ),
+    check(
+      "knowledge_entries_review_complete",
+      sql`num_nonnulls(${table.reviewedAt}, ${table.reviewedById}) in (0, 2)`,
+    ),
+    // У разбора проверяют всё целиком, поэтому пустых полей быть не должно.
+    check(
+      "knowledge_entries_reviewed_case_filled",
+      sql`${table.reviewedAt} is null or ${table.type}::text <> 'case'
+        or num_nonnulls(${table.actions}, ${table.result}) = 2`,
     ),
   ],
 );

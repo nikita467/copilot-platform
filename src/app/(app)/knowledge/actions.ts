@@ -8,6 +8,12 @@ import messages from "@/messages/ru.json";
 import { parseEntryForm } from "@/modules/knowledge/entry-form-schema";
 import { parseLinkForm } from "@/modules/knowledge/link-form-schema";
 import {
+  reviewKnowledgeEntry,
+  unreviewKnowledgeEntry,
+  type ReviewEntryResult,
+  type UnreviewEntryResult,
+} from "@/modules/knowledge/review-service";
+import {
   addKnowledgeLink,
   createKnowledgeEntry,
   removeKnowledgeLink,
@@ -23,8 +29,9 @@ import {
   type EntryFormState,
   type LinkFormState,
   type RemoveLinkState,
+  type ReviewState,
 } from "./form-state";
-import { parseKnowledgeId } from "./query";
+import { parseEntryVersion, parseKnowledgeId } from "./query";
 
 // Контроллер форм базы знаний: проверяет вход схемой Zod и зовёт сервис. В базу не ходит.
 // id приходят из браузера (через .bind), поэтому их тоже проверяем, как любой вход.
@@ -80,6 +87,46 @@ export async function updateEntryAction(
     logActionError(error);
     return { ...state, formError: form.saveError };
   }
+}
+
+const review = messages.Knowledge.review;
+const REVIEW_MESSAGES: Record<ReviewEntryResult | UnreviewEntryResult, string> = {
+  reviewed: review.done,
+  unreviewed: review.undone,
+  already_reviewed: review.errors.alreadyReviewed,
+  not_reviewed: review.errors.notReviewed,
+  changed: review.errors.changed,
+  incomplete: review.errors.incomplete,
+  not_found: form.notFound,
+  forbidden: messages.Auth.forbidden,
+};
+
+/** Отвечает кнопке отметки. При отказе страницу тоже обновляем: на ней устаревшие данные. */
+async function runReview(
+  change: () => Promise<ReviewEntryResult | UnreviewEntryResult>,
+): Promise<ReviewState> {
+  try {
+    const result = await change();
+    if (result !== "forbidden") refreshPages();
+    const isError = result !== "reviewed" && result !== "unreviewed";
+    return { message: REVIEW_MESSAGES[result], isError };
+  } catch (error) {
+    logActionError(error);
+    return { message: review.errors.save, isError: true };
+  }
+}
+
+export async function reviewEntryAction(rawId: string, rawVersion: string): Promise<ReviewState> {
+  const id = parseKnowledgeId(rawId);
+  const version = parseEntryVersion(rawVersion);
+  if (id === null || version === null) return { message: form.notFound, isError: true };
+  return runReview(async () => reviewKnowledgeEntry(id, version, await getCurrentActor()));
+}
+
+export async function unreviewEntryAction(rawId: string): Promise<ReviewState> {
+  const id = parseKnowledgeId(rawId);
+  if (id === null) return { message: form.notFound, isError: true };
+  return runReview(async () => unreviewKnowledgeEntry(id, await getCurrentActor()));
 }
 
 /** Отказ сервиса → ошибка у поля или у всей формы. */

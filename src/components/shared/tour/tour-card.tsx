@@ -32,9 +32,10 @@ function leaveTour(): void {
 }
 
 /** Демо-запись удалили — открыт список, и текст шага другой. */
-function getText(step: TourStep, { taskId, roomId }: TourTargets): string {
+function getText(step: TourStep, { taskId, roomId, entryId }: TourTargets): string {
   if (step === "journal" && taskId === null) return t.fallback.journal;
   if (step === "room" && roomId === null) return t.fallback.room;
+  if (step === "knowledge" && entryId === null) return t.fallback.knowledge;
   return t.steps[step].text;
 }
 

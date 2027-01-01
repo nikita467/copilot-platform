@@ -7,6 +7,7 @@ import type { AppRole } from "@/modules/users/schema";
 const EXPECTED: Record<Permission, Record<AppRole, boolean>> = {
   "tasks.edit": { owner: true, member: true, viewer: false },
   "knowledge.edit": { owner: true, member: true, viewer: false },
+  "knowledge.review": { owner: true, member: false, viewer: false },
   "rooms.edit": { owner: true, member: true, viewer: false },
   "sprints.plan": { owner: true, member: true, viewer: false },
   "sprints.manage": { owner: true, member: false, viewer: false },

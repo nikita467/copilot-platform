@@ -193,6 +193,7 @@ html:has([data-tour-active="board"]) [data-tour="board"],
 html:has([data-tour-active="workload"]) [data-tour="workload"],
 html:has([data-tour-active="journal"]) [data-tour="journal"],
 html:has([data-tour-active="agenda"]) [data-tour="agenda"],
+html:has([data-tour-active="case"]) [data-tour="case"],
 html:has([data-tour-active="download"]) [data-tour="download"] {
   border-radius: var(--radius-xl);
   outline: 3px solid var(--ring);
