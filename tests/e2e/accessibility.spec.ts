@@ -24,6 +24,8 @@ const SCREENS = [
   `/tasks?view=board&assignee=${MEMBER_IDS.artem}`,
   "/tasks?view=backlog",
   `/tasks/${demoTaskId(1)}`,
+  // Закрытая: на её странице есть «Сделать разбор».
+  `/tasks/${demoTaskId(11)}`,
   "/sprints",
   `/sprints/${SPRINT_IDS.current}`,
   `/sprints/${SPRINT_IDS.current}?view=days`,
@@ -74,6 +76,29 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
           await page.goto(screen);
           await expectAccessible(page, screen);
         });
+      }
+    });
+
+    test("«Сделать разбор» на телефоне: ретро, задача и форма без нарушений", async ({ page }) => {
+      const { outcomes } = messages.Rooms.room;
+      const taskCase = messages.TaskCard.case;
+      await loginAs(page, "nikita", "/dashboard");
+      await page.setViewportSize({ width: 375, height: 667 });
+      for (const [path, label, title] of [
+        [`/rooms/${ROOM_IDS.retro}`, outcomes.toCase, outcomes.caseSheetTitle],
+        [`/tasks/${demoTaskId(11)}`, taskCase.create, taskCase.sheetTitle],
+      ]) {
+        await page.goto(path);
+        const create = page.getByRole("button", { name: label }).last();
+        await expect(create).toBeVisible();
+        await expectAccessible(page, `${path}, телефон`);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBe(0);
+        await create.click();
+        await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+        await expectAccessible(page, `${path}, форма разбора`);
       }
     });
 

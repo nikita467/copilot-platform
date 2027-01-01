@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ENTRY_TITLE_MAX_LENGTH } from "@/modules/knowledge/types";
 import { prefillFromCard, prefillFromDecision, toTitle } from "@/modules/rooms/outcome-prefill";
 
 describe("toTitle", () => {
@@ -40,6 +41,19 @@ describe("prefillFromDecision", () => {
     });
   });
 
+  it("разбор: решение — это «Что сделали», проблему пишет человек", () => {
+    expect(prefill.case).toEqual({
+      title: "Разбор: Новый онбординг",
+      type: "case",
+      actions: [
+        "Решили на встрече: Берём в релиз 2.0.",
+        "Анимации — во второй итерации.",
+        "",
+        "Источник: комната «Планирование релиза 2.0», решение по задаче «Новый онбординг».",
+      ].join("\n"),
+    });
+  });
+
   it("без оценки строки про часы нет", () => {
     const { entry } = prefillFromDecision({
       roomTitle: "Груминг",
@@ -54,15 +68,39 @@ describe("prefillFromCard", () => {
   it("задача и запись «Договорённость» с текстом карточки и источником", () => {
     const prefill = prefillFromCard({
       roomTitle: "Ретро спринта 24",
-      columnTitle: "Что попробуем",
+      column: "try_next",
       authorName: "Мария",
       text: "Фиксировать данные в тестах",
     });
+    expect(prefill.case).toBeNull();
     expect(prefill.task).toEqual({ title: "Фиксировать данные в тестах", status: "todo" });
     expect(prefill.entry).toEqual({
       title: "Фиксировать данные в тестах",
       type: "agreement",
       body: "Фиксировать данные в тестах\n\nИсточник: комната «Ретро спринта 24», колонка «Что попробуем», автор — Мария.",
     });
+  });
+
+  it("разбор — только из «Что не получилось»: карточка становится проблемой", () => {
+    const source = { roomTitle: "Ретро", authorName: "Денис", text: "Макеты опоздали" };
+    expect(prefillFromCard({ ...source, column: "went_wrong" }).case).toEqual({
+      title: "Разбор: Макеты опоздали",
+      type: "case",
+      problem:
+        "Макеты опоздали\n\nИсточник: комната «Ретро», колонка «Что не получилось», автор — Денис.",
+    });
+    expect(prefillFromCard({ ...source, column: "went_well" }).case).toBeNull();
+  });
+
+  it("длинная карточка: название разбора укладывается в предел", () => {
+    const text = "я".repeat(500);
+    const draft = prefillFromCard({
+      roomTitle: "Ретро",
+      column: "went_wrong",
+      authorName: "Денис",
+      text,
+    });
+    expect(draft.case?.title).toHaveLength(ENTRY_TITLE_MAX_LENGTH);
+    expect(draft.case?.problem).toContain(text);
   });
 });

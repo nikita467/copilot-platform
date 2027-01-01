@@ -245,34 +245,42 @@ function toLinkFields(link: KnowledgeLinkRow) {
 export type AddLinkResult =
   "added" | "not_found" | "self" | "duplicate" | "target_not_found" | "forbidden";
 
+/**
+ * Связь и её событие внутри чужой транзакции. Права и то, что оба конца существуют,
+ * проверяет тот, кто открыл транзакцию.
+ */
+export async function addLinkInTransaction(
+  tx: DbTransaction,
+  entryId: string,
+  { type, target }: LinkInput,
+  memberId: string,
+): Promise<"added" | "duplicate"> {
+  const link = await insertLink(tx, { type, sourceEntryId: entryId, ...toTargetColumns(target) });
+  if (!link) return "duplicate";
+  await recordHumanEvent(tx, memberId, {
+    action: "created",
+    entityType: "knowledge_link",
+    entityId: link.id,
+    before: null,
+    after: toLinkFields(link),
+  });
+  return "added";
+}
+
 /** Связывает запись с другой записью, задачей или агентом. */
 export async function addKnowledgeLink(
   entryId: string,
-  { type, target }: LinkInput,
+  input: LinkInput,
   actor: Actor,
 ): Promise<AddLinkResult> {
+  const { target } = input;
   if (!canEdit(actor)) return "forbidden";
   if (target.kind === "entry" && target.id === entryId) return "self";
 
   return withTransaction(async (tx) => {
     if (!(await linkTargetExists(tx, { kind: "entry", id: entryId }))) return "not_found";
     if (!(await linkTargetExists(tx, target))) return "target_not_found";
-
-    const link = await insertLink(tx, {
-      type,
-      sourceEntryId: entryId,
-      ...toTargetColumns(target),
-    });
-    if (!link) return "duplicate";
-
-    await recordHumanEvent(tx, actor.memberId, {
-      action: "created",
-      entityType: "knowledge_link",
-      entityId: link.id,
-      before: null,
-      after: toLinkFields(link),
-    });
-    return "added";
+    return addLinkInTransaction(tx, entryId, input, actor.memberId);
   });
 }
 

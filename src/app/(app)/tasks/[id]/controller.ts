@@ -4,6 +4,8 @@ import { cache } from "react";
 
 import { getCurrentUser } from "@/lib/current-member";
 import { toLocalIsoDate } from "@/lib/date";
+import type { TaskCaseView } from "@/modules/knowledge/task-case";
+import { getTaskCases } from "@/modules/knowledge/task-case-service";
 import { getTaskSprint } from "@/modules/sprints/service";
 import type { SprintLink } from "@/modules/sprints/types";
 import { toTaskFormValues, type CreateTaskFormValues } from "@/modules/tasks/create-task-schema";
@@ -35,6 +37,14 @@ export async function loadTaskSprint(rawId: string): Promise<SprintLink | null> 
   if (id === null) return null;
   await getCurrentUser();
   return getTaskSprint(id);
+}
+
+/** Разборы задачи для ссылок на её странице. */
+export async function loadTaskCases(rawId: string): Promise<TaskCaseView[]> {
+  const id = parseTaskId(rawId);
+  if (id === null) return [];
+  await getCurrentUser();
+  return getTaskCases(id);
 }
 
 /** Кого можно выбрать исполнителем в форме редактирования. */

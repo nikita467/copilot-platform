@@ -5,6 +5,7 @@ import Link from "next/link";
 import { RoleNotice } from "@/components/shared/auth/role-notice";
 import { EditTaskButton } from "@/components/shared/tasks/task-card/edit-task-button";
 import { RiceBreakdown } from "@/components/shared/tasks/task-card/rice-breakdown";
+import { TaskCases } from "@/components/shared/tasks/task-card/task-cases";
 import { StatusSwitcher } from "@/components/shared/tasks/task-card/status-switcher";
 import { TaskDetails } from "@/components/shared/tasks/task-card/task-details";
 import { TaskHistory } from "@/components/shared/tasks/task-card/task-history";
@@ -12,7 +13,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { currentUserCan } from "@/lib/current-member";
 import messages from "@/messages/ru.json";
 
-import { loadAssigneeOptions, loadTaskCard, loadTaskSprint, toEditFormValues } from "./controller";
+import {
+  loadAssigneeOptions,
+  loadTaskCard,
+  loadTaskCases,
+  loadTaskSprint,
+  toEditFormValues,
+} from "./controller";
 
 /** Заголовок вкладки — название задачи. */
 export async function generateMetadata({ params }: PageProps<"/tasks/[id]">): Promise<Metadata> {
@@ -21,13 +28,15 @@ export async function generateMetadata({ params }: PageProps<"/tasks/[id]">): Pr
   return { title: task.title };
 }
 
-/** Карточка задачи: поля, правка, смена статуса, разбивка RICE и история изменений. */
+/** Карточка задачи: поля, правка, смена статуса, разбор закрытой задачи, разбивка RICE и история изменений. */
 export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
   const { id } = await params;
   const canEdit = await currentUserCan("tasks.edit");
-  const [task, sprint, assignees] = await Promise.all([
+  const canMakeCase = await currentUserCan("knowledge.edit");
+  const [task, sprint, cases, assignees] = await Promise.all([
     loadTaskCard(id),
     loadTaskSprint(id),
+    loadTaskCases(id),
     canEdit ? loadAssigneeOptions() : null,
   ]);
 
@@ -52,6 +61,12 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
           )
         }
         footer={canEdit && <StatusSwitcher taskId={task.id} current={task.status} />}
+      />
+      <TaskCases
+        taskId={task.id}
+        taskTitle={task.title}
+        cases={cases}
+        canCreate={canMakeCase && task.status === "done" && cases.length === 0}
       />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <RiceBreakdown rice={task.rice} />

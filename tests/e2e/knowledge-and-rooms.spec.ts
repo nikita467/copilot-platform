@@ -2,9 +2,12 @@ import { expect, test } from "@playwright/test";
 
 import { fillTemplate } from "@/lib/fill-template";
 import messages from "@/messages/ru.json";
+import { demoTaskId } from "@/seed/demo-data";
 import { KNOWLEDGE_IDS } from "@/seed/demo-knowledge";
+import { AGENDA_IDS, buildRoomRows, ROOM_IDS } from "@/seed/demo-rooms";
 
 import { loginAs } from "./support/login";
+import { forgetRoomEntry, forgetTaskCases } from "./support/remove-cases";
 import { uniqueName } from "./support/unique-name";
 
 test("Алина добавляет запись в базу знаний", async ({ page }) => {
@@ -152,4 +155,80 @@ test("Алина создаёт комнату: она ведущая, Мари�
 
   await page.goto("/rooms");
   await expect(page.getByRole("link", { name: title })).toBeVisible();
+});
+
+const c = messages.Knowledge.case.fields;
+const outcomes = messages.Rooms.room.outcomes;
+
+test("Алина делает разбор из карточки «Что не получилось»: вместо кнопки — ссылка", async ({
+  page,
+}) => {
+  const card = buildRoomRows(new Date()).retroCards.find(({ column }) => column === "went_wrong");
+  if (!card) throw new Error("В демо-ретро нет карточки «Что не получилось»");
+  await forgetRoomEntry(card.id ?? "");
+  await loginAs(page, "alina", `/rooms/${ROOM_IDS.retro}`);
+  const row = page.getByRole("main").getByRole("listitem").filter({ hasText: card.text });
+  await row.getByRole("button", { name: outcomes.toCase }).click();
+
+  const form = page.getByRole("dialog", { name: outcomes.caseSheetTitle });
+  await expect(form.getByLabel(c.problem)).toHaveValue(new RegExp(card.text));
+  await form.getByRole("button", { name: outcomes.entrySubmit }).click();
+  await expect(form).toBeHidden();
+  const link = row.getByRole("link");
+  await expect(link).toBeFocused();
+  await expect(row.getByRole("button", { name: outcomes.toCase })).toHaveCount(0);
+  await expect(row.getByRole("button", { name: outcomes.toEntry })).toHaveCount(0);
+
+  await link.click();
+  await expect(page).toHaveURL(/\/knowledge\/[0-9a-f-]{36}$/);
+  const empty = page.getByText(messages.Knowledge.case.empty).filter({ visible: true });
+  await expect(empty).toHaveCount(2);
+});
+
+test("Алина делает разбор из решения планирования: проблему нужно описать самой", async ({
+  page,
+}) => {
+  await forgetRoomEntry(AGENDA_IDS.onboarding);
+  await loginAs(page, "alina", `/rooms/${ROOM_IDS.release}`);
+  await page.getByRole("button", { name: outcomes.toCase }).click();
+
+  const form = page.getByRole("dialog", { name: outcomes.caseSheetTitle });
+  await expect(form.getByLabel(c.actions)).toHaveValue(/^Решили на встрече: Берём в релиз 2\.0/);
+  await form.getByRole("button", { name: outcomes.entrySubmit }).click();
+  const error = form.getByText(messages.Knowledge.form.errors.problemRequired, { exact: true });
+  await expect(error).toBeVisible();
+  await expect(form.getByLabel(c.problem)).toBeFocused();
+  await form.getByLabel(c.problem).fill("Новички не доходили до первого платежа.");
+  await form.getByRole("button", { name: outcomes.entrySubmit }).click();
+  await expect(form).toBeHidden();
+  const title = fillTemplate(outcomes.caseTitle, { text: "Новый онбординг" });
+  await expect(
+    page.getByRole("link", { name: fillTemplate(outcomes.entryLink, { title }) }),
+  ).toBeFocused();
+});
+
+test("Алина делает разбор закрытой задачи, Денис видит только ссылку", async ({ page }) => {
+  const t = messages.TaskCard.case;
+  const path = `/tasks/${demoTaskId(10)}`;
+  await forgetTaskCases(demoTaskId(10));
+  await loginAs(page, "alina", path);
+  await page.getByRole("button", { name: t.create }).click();
+  const form = page.getByRole("dialog", { name: t.sheetTitle });
+  await form.getByLabel(c.problem).fill("Подсказки описывали старый экран.");
+  await form.getByRole("button", { name: messages.Knowledge.form.createSubmit }).click();
+  await expect(form).toBeHidden();
+  const link = page.getByRole("link", { name: "Разбор: Обновить подсказки" });
+  await expect(link).toBeFocused();
+  await expect(page.getByRole("button", { name: t.create })).toHaveCount(0);
+
+  // На странице разбора видна задача, из которой он сделан.
+  await link.click();
+  await expect(page).toHaveURL(/\/knowledge\/[0-9a-f-]{36}$/);
+  const back = page.getByRole("main").getByRole("link", { name: /Обновить подсказки/ });
+  await expect(back.filter({ visible: true }).first()).toHaveAttribute("href", path);
+
+  await page.context().clearCookies();
+  await loginAs(page, "denis", path);
+  await expect(link).toBeVisible();
+  await expect(page.getByRole("button", { name: t.create })).toHaveCount(0);
 });

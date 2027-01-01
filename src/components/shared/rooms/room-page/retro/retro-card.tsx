@@ -118,7 +118,7 @@ export function RetroCard({
           canConvert={canConvert}
           prefill={prefillFromCard({
             roomTitle,
-            columnTitle: t.columns[card.column],
+            column: card.column,
             authorName: card.author.name,
             text: card.text,
           })}

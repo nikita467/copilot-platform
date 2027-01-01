@@ -41,6 +41,11 @@ const PAGES: { path: string; data: string; actions: string[] }[] = [
     actions: [m.TaskCard.edit.open],
   },
   {
+    path: `/tasks/${demoTaskId(11)}`,
+    data: "Сравнить конкурентов",
+    actions: [m.TaskCard.case.create],
+  },
+  {
     path: "/dashboard/report",
     data: "Просроченные",
     actions: [m.Report.pdf.download],
@@ -87,7 +92,7 @@ const PAGES: { path: string; data: string; actions: string[] }[] = [
   {
     path: `/rooms/${ROOM_IDS.retro}`,
     data: "Ретро спринта 24",
-    actions: [room.retro.add.submit, room.outcomes.toTask],
+    actions: [room.retro.add.submit, room.outcomes.toTask, room.outcomes.toCase],
   },
   { path: "/knowledge", data: "Договорённость: релиз 2.0", actions: [m.Knowledge.newEntry] },
   {
