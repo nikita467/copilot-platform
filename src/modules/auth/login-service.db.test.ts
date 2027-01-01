@@ -19,6 +19,9 @@ const LATER = new Date("2026-12-22T12:15:00Z");
 const ALINA = "alina@kvarta.example";
 const LIMIT = LOGIN_ATTEMPT_LIMITS.email_ip;
 
+/** Пароль нарочно сверяется медленно: на занятом компьютере обычных 5 секунд не хватает. */
+const SLOW_TEST_MS = 20_000;
+
 const enter = (password: string, email = ALINA, now = NOW) =>
   logIn({ email, password }, "203.0.113.1", now);
 
@@ -54,8 +57,12 @@ it("ошибся четыре раза и вошёл — счёт начинае
   expect(await failTimes(LIMIT)).toEqual(Array(LIMIT).fill(null));
 });
 
-it("неизвестная почта получает те же ответы, что и настоящая", async () => {
-  const unknown = await failTimes(LIMIT + 1, "nobody@kvarta.example");
-  expect(unknown).toEqual(await failTimes(LIMIT + 1));
-  expect(unknown.at(-1)).toBe("blocked");
-});
+it(
+  "неизвестная почта получает те же ответы, что и настоящая",
+  { timeout: SLOW_TEST_MS },
+  async () => {
+    const unknown = await failTimes(LIMIT + 1, "nobody@kvarta.example");
+    expect(unknown).toEqual(await failTimes(LIMIT + 1));
+    expect(unknown.at(-1)).toBe("blocked");
+  },
+);
