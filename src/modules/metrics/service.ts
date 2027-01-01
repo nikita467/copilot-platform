@@ -22,6 +22,7 @@ import {
 } from "@/modules/metrics/repository";
 import {
   METRIC_PRODUCTS,
+  type AnomalyRef,
   type ExplainedAnomaly,
   type MetricCheck,
   type MetricProduct,
@@ -117,6 +118,18 @@ const loadDaysToCheck = (today: string) =>
 /** Последний полный день каждой метрики и её обычный уровень (ADR 0020). */
 export async function getMetricChecks(today: string): Promise<MetricCheck[]> {
   return checkMetrics(await loadDaysToCheck(today), today);
+}
+
+/**
+ * Была ли в этот день аномалия. Считаем так, как её увидели на следующий день,
+ * поэтому ответ не меняется, когда приходят новые данные.
+ */
+export async function wasAnomaly({ product, key, day }: AnomalyRef): Promise<boolean> {
+  const checks = await getMetricChecks(shiftIsoDate(day, 1));
+  return checks.some(
+    (check) =>
+      check.isAnomaly && check.product === product && check.key === key && check.day === day,
+  );
 }
 
 /** Те же проверки, а для аномалий — ещё и шаг воронки, на котором потеря (ADR 0021). */

@@ -3,6 +3,7 @@ import { listAgents } from "@/modules/agents/repository";
 import { can, type Actor } from "@/modules/auth/permissions";
 import { recordAuditEvent } from "@/modules/audit/service";
 import type { AuditEventInput } from "@/modules/audit/types";
+import { fromAnomalyColumns } from "@/modules/knowledge/anomaly-case";
 import { toAuditFields, toEntryColumns, toEntryContent } from "@/modules/knowledge/entry-content";
 import type { EntryInput } from "@/modules/knowledge/entry-form-schema";
 import { isSelfReview, NO_REVIEW, toReviewAuditFields } from "@/modules/knowledge/entry-review";
@@ -108,6 +109,7 @@ export async function getKnowledgeEntryCard(id: string): Promise<KnowledgeEntryC
     ...toEntryContent(row),
     links: toLinks(links, id),
     authorId: row.authorId,
+    anomaly: fromAnomalyColumns(row),
     version: row.updatedAt.toISOString(),
   };
 }

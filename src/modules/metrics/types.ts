@@ -22,7 +22,8 @@ export type MetricTrend = {
 };
 
 /** За какими метриками следим. Только доли: количество за оборвавшийся день дало бы ложную тревогу. */
-export type MonitoredMetricKey = "conversion" | "failed" | "refunded" | "fastCredited";
+export const MONITORED_METRIC_KEYS = ["conversion", "failed", "refunded", "fastCredited"] as const;
+export type MonitoredMetricKey = (typeof MONITORED_METRIC_KEYS)[number];
 
 /** Последний полный день метрики рядом с её обычным уровнем, в процентах (ADR 0020). */
 export type MetricCheck = {
@@ -37,6 +38,9 @@ export type MetricCheck = {
   /** Метрика хуже обычного сильнее, чем обычно колеблется. */
   isAnomaly: boolean;
 };
+
+/** Какая это аномалия: метрика продукта за один день. */
+export type AnomalyRef = Pick<MetricCheck, "product" | "key" | "day">;
 
 /** Шаги воронки: открыли экран → отправили операцию → она прошла. */
 export type FunnelStep = "submitted" | "succeeded";

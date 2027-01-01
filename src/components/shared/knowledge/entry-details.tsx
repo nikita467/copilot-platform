@@ -7,6 +7,7 @@ import { ReviewBadge } from "@/components/shared/knowledge/review-badge";
 import { formatDateTime } from "@/lib/format";
 import messages from "@/messages/ru.json";
 import { CASE_TYPE, type KnowledgeEntryCard } from "@/modules/knowledge/types";
+import { describeAnomalyRef } from "@/modules/metrics/describe-anomaly";
 import { tourBlock } from "@/modules/tour/steps";
 
 const t = messages.Knowledge;
@@ -46,6 +47,12 @@ export function EntryDetails({ entry, canEdit, reviewerId }: EntryDetailsProps) 
               <time dateTime={entry.createdAt}>{formatDateTime(new Date(entry.createdAt))}</time>
             </dd>
           </div>
+          {entry.anomaly && (
+            <div className="flex gap-1">
+              <dt className="text-muted-foreground">{t.anomaly}:</dt>
+              <dd>{describeAnomalyRef(entry.anomaly)}</dd>
+            </div>
+          )}
         </dl>
       </div>
       {entry.type === CASE_TYPE ? (

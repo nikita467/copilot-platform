@@ -5,6 +5,7 @@ import { type Theme, THEME_STORAGE_KEY } from "@/lib/theme";
 import messages from "@/messages/ru.json";
 import { AI_SERVICE_IDS } from "@/seed/demo-ai-services";
 
+import { removeAnomalyCases } from "./support/anomaly-cases";
 import { expectAccessible } from "./support/accessibility";
 import { readLatestMetricDay } from "./support/latest-metric-day";
 import { loginAs } from "./support/login";
@@ -94,4 +95,37 @@ test("участник из баннера попадает в объяснен�
   ).toBeVisible();
   await expect(page.getByText(messages.AnomalyExplanation.main.submitted)).toBeVisible();
   await expectAccessible(page, "объяснение аномалии");
+});
+
+test("из объяснения аномалии — разбор с готовыми цифрами, и баннер ведёт на него", async ({
+  page,
+}) => {
+  const t = messages.AnomalyExplanation.case;
+  const form = messages.Knowledge.form;
+  await removeAnomalyCases();
+  await loginAs(page, "maria", `/ai-services/${AI_SERVICE_IDS.anomaly}`);
+  await page.getByRole("button", { name: messages.AiServices.run }).click();
+  await page.getByRole("button", { name: t.create }).click();
+
+  const dialog = page.getByRole("dialog", { name: t.sheetTitle });
+  const problem = dialog.getByLabel(messages.Knowledge.case.fields.problem);
+  await expect(problem).toHaveValue(new RegExp(t.hypotheses));
+  await expectAccessible(page, "форма разбора аномалии");
+  await dialog.getByRole("button", { name: form.createSubmit }).click();
+
+  await expect(page).toHaveURL(/\/knowledge\/[0-9a-f-]{36}$/);
+  const url = new URL(page.url()).pathname;
+  const main = page.getByRole("main");
+  await expect(main.getByText(`${messages.Knowledge.anomaly}:`)).toBeVisible();
+  await expect(main.getByText(messages.Knowledge.case.empty)).toHaveCount(2);
+
+  // Назад: вместо кнопки ссылка на готовый разбор.
+  await page.goBack();
+  await expect(page).toHaveURL(`/ai-services/${AI_SERVICE_IDS.anomaly}`);
+  await expect(page.getByRole("button", { name: t.create })).toHaveCount(0);
+
+  await page.goto("/dashboard");
+  const banner = page.getByRole("region", { name: anomaly.title });
+  await banner.getByRole("link", { name: anomaly.openCase }).click();
+  await expect(page).toHaveURL(url);
 });

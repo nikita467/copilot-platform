@@ -3,6 +3,8 @@
  * Файл нарочно без импортов базы: его используют компоненты в браузере.
  */
 
+import type { AnomalyRef } from "@/modules/metrics/types";
+
 /** Записи с одним текстом. */
 export const TEXT_ENTRY_TYPES = ["decision", "research", "metric", "agreement"] as const;
 export type TextEntryType = (typeof TEXT_ENTRY_TYPES)[number];
@@ -76,6 +78,8 @@ export type KnowledgeEntryCard = KnowledgeEntryListItem &
   EntryContent & {
     links: KnowledgeLink[];
     authorId: string;
+    /** Какую аномалию разбирает запись. null — запись не про аномалию. */
+    anomaly: AnomalyRef | null;
     /** Какой текст видит человек: «Проверено» ставится только ему, а не более новому. */
     version: string;
   };

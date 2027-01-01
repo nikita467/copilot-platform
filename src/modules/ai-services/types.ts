@@ -3,6 +3,8 @@
  * Файл нарочно без импортов базы: его используют компоненты в браузере.
  */
 
+import type { AnomalyCaseDraft } from "@/modules/knowledge/anomaly-case";
+
 /** Постоянное имя сервиса для кода: по нему выбирается, что выполнять. */
 export const AI_SERVICE_KEYS = [
   "discussion_summary",
@@ -34,6 +36,8 @@ export type AiServiceResult = {
   sections: { title: string; items: string[] }[];
   /** Задача, которую сервис предлагает завести. Создаст её только человек, через обычную форму. */
   suggestedTask?: { title: string };
+  /** Заготовки разборов: по одной на аномалию. */
+  caseDrafts?: AnomalyCaseDraft[];
   /** Откуда взят ответ, если это не готовый пример. */
   note?: string;
 };

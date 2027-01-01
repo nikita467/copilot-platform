@@ -4,10 +4,12 @@ import type { LinkTargetKind } from "@/modules/knowledge/types";
 import messages from "@/messages/ru.json";
 import * as service from "@/modules/knowledge/service";
 
+import { createAnomalyCase } from "@/modules/knowledge/anomaly-case-service";
 import * as reviewService from "@/modules/knowledge/review-service";
 
 import {
   addLinkAction,
+  createAnomalyCaseAction,
   createEntryAction,
   removeLinkAction,
   reviewEntryAction,
@@ -28,6 +30,7 @@ vi.mock("@/modules/knowledge/service", () => ({
   updateKnowledgeEntry: vi.fn(),
 }));
 
+vi.mock("@/modules/knowledge/anomaly-case-service", () => ({ createAnomalyCase: vi.fn() }));
 vi.mock("@/modules/knowledge/review-service", () => ({
   reviewKnowledgeEntry: vi.fn(),
   unreviewKnowledgeEntry: vi.fn(),
@@ -112,6 +115,44 @@ describe("форма записи", () => {
     const state = await updateEntryAction("1 or 1=1", START, toFormData(VALUES));
     expect(state.formError).toBe(t.form.notFound);
     expect(updateKnowledgeEntry).not.toHaveBeenCalled();
+  });
+});
+
+describe("разбор аномалии", () => {
+  const ANOMALY = { product: "payments", key: "conversion", day: "2026-12-14" } as const;
+  const CASE = { title: "Разбор", type: "case", problem: "Проблема" };
+  const save = vi.mocked(createAnomalyCase);
+
+  it("сохраняет и обновляет базу знаний и баннер", async () => {
+    save.mockResolvedValue({ status: "created", id: ID });
+    const state = await createAnomalyCaseAction(ANOMALY, START, toFormData(CASE));
+    expect(state.savedId).toBe(ID);
+    expect(save).toHaveBeenCalledWith(ANOMALY, { ...CASE, actions: null, result: null }, ME);
+    expect(revalidatePath).toHaveBeenCalledWith("/knowledge", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it.each([
+    ["exists", messages.AnomalyExplanation.case.errors.exists],
+    ["not_anomaly", messages.AnomalyExplanation.case.errors.notAnomaly],
+    ["forbidden", messages.Auth.forbidden],
+  ] as const)("отказ %s: понятный текст, введённое не пропадает", async (status, formError) => {
+    save.mockResolvedValue({ status });
+    const state = await createAnomalyCaseAction(ANOMALY, START, toFormData(CASE));
+    expect(state).toMatchObject({ formError, savedId: null, values: CASE });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("неверная аномалия, чужой тип и пустая проблема до сервиса не доходят", async () => {
+    const send = (anomaly: unknown, values: Record<string, string>) =>
+      createAnomalyCaseAction(anomaly as typeof ANOMALY, START, toFormData(values));
+    expect((await send({ ...ANOMALY, key: "amount" }, CASE)).formError).not.toBeNull();
+    expect((await send({ ...ANOMALY, day: "вчера" }, CASE)).formError).not.toBeNull();
+    expect((await send(ANOMALY, VALUES)).fieldErrors.type).toBe(t.form.errors.type);
+    expect((await send(ANOMALY, { ...CASE, problem: "" })).fieldErrors.problem).toBe(
+      t.form.errors.problemRequired,
+    );
+    expect(save).not.toHaveBeenCalled();
   });
 });
 

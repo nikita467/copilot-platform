@@ -1,6 +1,7 @@
 import { fillTemplate } from "@/lib/fill-template";
 import { formatDueDate, formatNumber } from "@/lib/format";
 import messages from "@/messages/ru.json";
+import { toAnomalyCaseDraft } from "@/modules/ai-services/anomaly-case-draft";
 import type { AiServiceOutput } from "@/modules/ai-services/runner";
 import { toReassignSuggestion } from "@/modules/assistant/answers/overload";
 import { findHypotheses, type Hypothesis } from "@/modules/assistant/conversion-hypotheses";
@@ -59,23 +60,33 @@ function toLossSection({ check, funnel }: ExplainedAnomaly): Section {
 }
 
 /** Гипотезы подобраны только для платежей: на этих шагах воронки они что-то объясняют. */
+const getPaymentStep = ({ check, funnel }: ExplainedAnomaly): FunnelStep | null =>
+  check.product === "payments" && funnel ? funnel.main : null;
+
 const getPaymentSteps = (anomalies: ExplainedAnomaly[]): Set<FunnelStep> =>
-  new Set(
-    anomalies.flatMap(({ check, funnel }) =>
-      check.product === "payments" && funnel ? [funnel.main] : [],
-    ),
-  );
+  new Set(anomalies.flatMap((anomaly) => getPaymentStep(anomaly) ?? []));
+
+/** В разбор попадают только гипотезы о его аномалии, без менее вероятных. */
+const toCaseDraft = (anomaly: ExplainedAnomaly, hypotheses: Hypothesis[]) =>
+  toAnomalyCaseDraft({
+    check: anomaly.check,
+    loss: toLossSection(anomaly).items,
+    hypotheses: hypotheses
+      .filter(({ step }) => step === getPaymentStep(anomaly))
+      .map(describeHypothesis),
+  });
+
+const describeHypothesis = ({ text, task, state }: Hypothesis): string =>
+  fillTemplate(t.hypothesis, {
+    title: text.title,
+    detail: text.detail,
+    task: task.title,
+    name: task.assigneeName ?? messages.Assistant.unassigned,
+    state,
+  });
 
 function toHypothesisSection(fitting: Hypothesis[], other: Hypothesis[]): Section {
-  const items = fitting.map(({ text, task, state }) =>
-    fillTemplate(t.hypothesis, {
-      title: text.title,
-      detail: text.detail,
-      task: task.title,
-      name: task.assigneeName ?? messages.Assistant.unassigned,
-      state,
-    }),
-  );
+  const items = fitting.map(describeHypothesis);
   const unlikely = other.map(({ text }) => fillTemplate(t.unlikely, { title: text.title }));
   return {
     title: t.hypotheses,
@@ -152,6 +163,7 @@ export function explainAnomaly(data: AnomalyData): AiServiceOutput {
       toHypothesisSection(fitting, other),
       toNextSection(anomalies, relief),
     ],
+    caseDrafts: anomalies.map((anomaly) => toCaseDraft(anomaly, hypotheses)),
     suggestions: relief ? [toReassignSuggestion(relief.move)] : [],
   };
 }

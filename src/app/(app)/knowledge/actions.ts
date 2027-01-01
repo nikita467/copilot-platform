@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { getCurrentActor } from "@/lib/current-member";
 import { logActionError } from "@/lib/log-action-error";
 import messages from "@/messages/ru.json";
+import { parseAnomalyRef } from "@/modules/knowledge/anomaly-case";
+import { createAnomalyCase } from "@/modules/knowledge/anomaly-case-service";
 import { parseEntryForm } from "@/modules/knowledge/entry-form-schema";
 import { parseLinkForm } from "@/modules/knowledge/link-form-schema";
 import {
@@ -21,6 +23,7 @@ import {
   type AddLinkResult,
 } from "@/modules/knowledge/service";
 import { CASE_TYPE } from "@/modules/knowledge/types";
+import type { AnomalyRef } from "@/modules/metrics/types";
 
 import {
   INITIAL_LINK_FORM_STATE,
@@ -54,6 +57,41 @@ export async function createEntryAction(
     const result = await createKnowledgeEntry(parsed.data, await getCurrentActor());
     if (result.status === "forbidden") return { ...state, formError: messages.Auth.forbidden };
     refreshPages();
+    return { ...state, savedId: result.id };
+  } catch (error) {
+    logActionError(error);
+    return { ...state, formError: form.saveError };
+  }
+}
+
+/** Отказ сервиса → ошибка всей формы. */
+const ANOMALY_CASE_ERRORS = {
+  exists: messages.AnomalyExplanation.case.errors.exists,
+  not_anomaly: messages.AnomalyExplanation.case.errors.notAnomaly,
+  forbidden: messages.Auth.forbidden,
+};
+
+/** «Сделать разбор» под ответом «Объяснения аномалии». */
+export async function createAnomalyCaseAction(
+  rawAnomaly: AnomalyRef,
+  _previous: EntryFormState,
+  formData: FormData,
+): Promise<EntryFormState> {
+  const state = initialEntryFormState(readEntryForm(formData));
+  const anomaly = parseAnomalyRef(rawAnomaly);
+  if (anomaly === null) return { ...state, formError: ANOMALY_CASE_ERRORS.not_anomaly };
+  const parsed = parseEntryForm(state.values);
+  if (!parsed.success) return { ...state, fieldErrors: parsed.fieldErrors };
+  if (parsed.data.type !== CASE_TYPE) return { ...state, fieldErrors: { type: form.errors.type } };
+
+  try {
+    const result = await createAnomalyCase(anomaly, parsed.data, await getCurrentActor());
+    if (result.status !== "created") {
+      return { ...state, formError: ANOMALY_CASE_ERRORS[result.status] };
+    }
+    refreshPages();
+    // В баннере появится ссылка на разбор.
+    revalidatePath("/dashboard");
     return { ...state, savedId: result.id };
   } catch (error) {
     logActionError(error);

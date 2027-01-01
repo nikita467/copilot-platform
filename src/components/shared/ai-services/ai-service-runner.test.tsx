@@ -8,12 +8,18 @@ import { decideProposalAction } from "@/app/(app)/assistant/actions";
 import type { RunAiServiceState } from "@/app/(app)/ai-services/run-state";
 import messages from "@/messages/ru.json";
 import type { AiServiceResult } from "@/modules/ai-services/types";
+import type { AnomalyCaseView } from "@/modules/knowledge/anomaly-case";
 import type { ProposalView } from "@/modules/proposals/types";
+
+import { createAnomalyCaseAction } from "@/app/(app)/knowledge/actions";
 
 import { AiServiceRunner } from "./ai-service-runner";
 
 vi.mock("@/app/(app)/ai-services/actions", () => ({ runAiServiceAction: vi.fn() }));
 vi.mock("@/app/(app)/assistant/actions", () => ({ decideProposalAction: vi.fn() }));
+vi.mock("@/app/(app)/knowledge/actions", () => ({ createAnomalyCaseAction: vi.fn() }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/app/(app)/tasks/actions", () => ({
   createTaskAction: vi.fn(),
   loadAssigneeOptionsAction: async () => [{ id: "a", fullName: "Алина" }],
@@ -31,7 +37,8 @@ const RESULT: AiServiceResult = {
 const done = (
   result: AiServiceResult = RESULT,
   proposals: ProposalView[] = [],
-): RunAiServiceState => ({ status: "done", result, proposals, proposalsNote: null });
+  cases: AnomalyCaseView[] = [],
+): RunAiServiceState => ({ status: "done", result, proposals, proposalsNote: null, cases });
 
 const renderRunner = (disabledReason: string | null = null) =>
   render(<AiServiceRunner serviceId="s1" name="Резюме" disabledReason={disabledReason} />);
@@ -165,4 +172,43 @@ it("предложение выполняется только после «По
   expect(decide).toHaveBeenCalledExactlyOnceWith("p1", "confirm");
   expect(await within(card).findByText("Подтверждено: Алина, 28 дек.")).toBeTruthy();
   expect(screen.getByText("Короткий вывод")).toBeTruthy();
+});
+
+it("«Сделать разбор» открывает заполненную форму; после сохранения вместо кнопки ссылка", async () => {
+  const anomaly = { product: "payments", key: "conversion", day: "2026-12-14" } as const;
+  const other = { ...anomaly, key: "failed" } as const;
+  const draft = { title: "Разбор: платежи", problem: "Раз\nДва", entryId: null };
+  const ready = { ...draft, anomaly: other, entryId: "e9" };
+  action.mockResolvedValue(done(RESULT, [], [{ ...draft, anomaly }, ready]));
+  const save = vi.mocked(createAnomalyCaseAction).mockImplementation(async (_ref, state) => ({
+    ...state,
+    savedId: "e1",
+  }));
+  const user = userEvent.setup();
+  renderRunner();
+  await user.click(button());
+  const c = messages.AnomalyExplanation.case;
+  // У второй аномалии разбор уже есть.
+  const links = () =>
+    screen
+      .getAllByRole("link", { name: messages.MetricAnomaly.openCase })
+      .map((link) => link.getAttribute("href"));
+  await user.click(await screen.findByRole("button", { name: c.create }));
+  expect(save).not.toHaveBeenCalled();
+
+  const dialog = await screen.findByRole("dialog", { name: c.sheetTitle });
+  const problem = within(dialog).getByRole<HTMLTextAreaElement>("textbox", { name: /Проблема/ });
+  expect(problem.value).toBe("Раз\nДва");
+  await user.type(problem, "!");
+  await user.click(
+    within(dialog).getByRole("button", { name: messages.Knowledge.form.createSubmit }),
+  );
+  await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/knowledge/e1"));
+  const [ref, , formData] = save.mock.calls[0];
+  expect(ref).toEqual(anomaly);
+  expect(formData.get("type")).toBe("case");
+  expect(formData.get("problem")).toMatch(/Два!$/);
+  // Панель закрылась, и страница под ней снова доступна.
+  await vi.waitFor(() => expect(links()).toEqual(["/knowledge/e1", "/knowledge/e9"]));
+  expect(screen.queryByRole("button", { name: c.create })).toBeNull();
 });

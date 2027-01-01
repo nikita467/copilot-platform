@@ -1,7 +1,7 @@
 import { fillTemplate } from "@/lib/fill-template";
-import { formatNumber } from "@/lib/format";
+import { formatDueDate, formatNumber } from "@/lib/format";
 import messages from "@/messages/ru.json";
-import type { MetricCheck } from "@/modules/metrics/types";
+import type { AnomalyRef, MetricCheck } from "@/modules/metrics/types";
 
 const t = messages.MetricAnomaly;
 
@@ -14,3 +14,11 @@ export function describeAnomaly({ product, key, value, usual }: MetricCheck): st
     usual: formatNumber(usual),
   });
 }
+
+/** «Платежи, конверсия, 14 дек.» — о какой аномалии речь, без цифр. */
+export const describeAnomalyRef = ({ product, key, day }: AnomalyRef): string =>
+  fillTemplate(t.ref, {
+    product: messages.ProductMetrics.products[product],
+    metric: t.metrics[key],
+    day: formatDueDate(day),
+  });
