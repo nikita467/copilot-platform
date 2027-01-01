@@ -40,6 +40,7 @@ const SCREENS = [
   "/knowledge",
   "/knowledge?view=graph",
   `/knowledge/${KNOWLEDGE_IDS.release}`,
+  `/knowledge/${KNOWLEDGE_IDS.caseComplaints}`,
   "/notifications",
   "/settings",
   "/settings/team",
@@ -83,6 +84,22 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
       await page.setViewportSize({ width: 375, height: 667 });
       await expect(page.getByRole("table")).toBeVisible();
       await expectAccessible(page, `${path}, телефон`);
+    });
+
+    test("разбор и его форма на телефоне без нарушений", async ({ page }) => {
+      const t = messages.Knowledge;
+      const path = `/knowledge/${KNOWLEDGE_IDS.caseMockups}`;
+      await loginAs(page, "nikita", path);
+      await page.setViewportSize({ width: 375, height: 667 });
+      await expect(page.getByRole("heading", { name: t.case.fields.problem })).toBeVisible();
+      await expectAccessible(page, `${path}, телефон`);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(0);
+      await page.getByRole("button", { name: t.form.edit }).click();
+      await expect(page.getByLabel(t.case.fields.result)).toBeVisible();
+      await expectAccessible(page, `${path}, форма`);
     });
 
     test("форма задачи и ассистент без нарушений", async ({ page }) => {

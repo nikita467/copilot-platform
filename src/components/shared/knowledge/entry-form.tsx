@@ -1,31 +1,32 @@
 "use client";
 
-import { startTransition, useActionState, useEffect } from "react";
+import { startTransition, useActionState, useEffect, useId, useState } from "react";
 
 import type { EntryFormState } from "@/app/(app)/knowledge/form-state";
+import { EntryContentFields } from "@/components/shared/knowledge/entry-content-fields";
 import { FormField } from "@/components/shared/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { SheetClose } from "@/components/ui/sheet";
-import { Textarea } from "@/components/ui/textarea";
 import messages from "@/messages/ru.json";
 import { ENTRY_FIELDS, type EntryField } from "@/modules/knowledge/entry-form-schema";
 import {
-  ENTRY_BODY_MAX_LENGTH,
   ENTRY_TITLE_MAX_LENGTH,
   KNOWLEDGE_ENTRY_TYPES,
+  type KnowledgeEntryType,
 } from "@/modules/knowledge/types";
 
 const t = messages.Knowledge.form;
-
-const fieldId = (name: EntryField) => `knowledge-entry-${name}`;
 
 export type EntryFormProps = {
   /** Server action: создание или редактирование. */
   action: (state: EntryFormState, formData: FormData) => Promise<EntryFormState>;
   initialState: EntryFormState;
   submitLabel: string;
+  /** Из каких типов можно выбрать. При правке разбор и обычная запись не превращаются друг в друга. */
+  types?: readonly KnowledgeEntryType[];
+  typeHint?: string;
   /** Вызывается, когда сервер ответил «сохранено». */
   onSaved: (id: string) => void;
 };
@@ -35,15 +36,28 @@ export type EntryFormProps = {
  * Отправляем через startTransition, а не <form action>: иначе React после ответа очистил бы
  * форму, и из-за одной ошибки пропал бы весь текст.
  */
-export function EntryForm({ action, initialState, submitLabel, onSaved }: EntryFormProps) {
+export function EntryForm({
+  action,
+  initialState,
+  submitLabel,
+  types = KNOWLEDGE_ENTRY_TYPES,
+  typeHint,
+  onSaved,
+}: EntryFormProps) {
   const [state, dispatch, pending] = useActionState(action, initialState);
   const { values, fieldErrors: errors } = state;
+  // Next.js держит прошлую страницу скрытой в разметке: с постоянным id подписи достались бы её форме.
+  const formId = useId();
+  const fieldId = (name: EntryField) => `${formId}-${name}`;
+  const [type, setType] = useState(
+    () => types.find((option) => option === initialState.values.type) ?? types[0],
+  );
 
   // После ответа с ошибками — фокус на первое неверное поле: скринридер сразу прочитает ошибку.
   useEffect(() => {
     const first = ENTRY_FIELDS.find((field) => errors[field] !== undefined);
-    if (first) document.getElementById(fieldId(first))?.focus();
-  }, [errors]);
+    if (first) document.getElementById(`${formId}-${first}`)?.focus();
+  }, [errors, formId]);
 
   useEffect(() => {
     if (state.savedId !== null) onSaved(state.savedId);
@@ -81,39 +95,28 @@ export function EntryForm({ action, initialState, submitLabel, onSaved }: EntryF
           name="type"
           label={t.fields.type}
           error={errors.type}
+          hint={typeHint}
           required
         >
           {(control) => (
             <NativeSelect
               {...control}
               className="w-full"
-              defaultValue={values.type ?? KNOWLEDGE_ENTRY_TYPES[0]}
+              value={type}
+              onChange={({ target }) =>
+                setType(types.find((option) => option === target.value) ?? types[0])
+              }
             >
-              {KNOWLEDGE_ENTRY_TYPES.map((type) => (
-                <NativeSelectOption key={type} value={type}>
-                  {messages.Knowledge.types[type]}
+              {types.map((option) => (
+                <NativeSelectOption key={option} value={option}>
+                  {messages.Knowledge.types[option]}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
           )}
         </FormField>
 
-        <FormField
-          id={fieldId("body")}
-          name="body"
-          label={t.fields.body}
-          error={errors.body}
-          required
-        >
-          {(control) => (
-            <Textarea
-              {...control}
-              rows={12}
-              maxLength={ENTRY_BODY_MAX_LENGTH}
-              defaultValue={values.body ?? ""}
-            />
-          )}
-        </FormField>
+        <EntryContentFields type={type} values={values} errors={errors} fieldId={fieldId} />
 
         {state.formError && (
           <p role="alert" className="text-sm text-destructive">

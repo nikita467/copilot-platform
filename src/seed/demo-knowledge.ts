@@ -1,4 +1,4 @@
-import type { KnowledgeEntryType, KnowledgeLinkType, LinkTarget } from "@/modules/knowledge/types";
+import type { EntryContent, KnowledgeLinkType, LinkTarget } from "@/modules/knowledge/types";
 import { AGENT_IDS } from "@/seed/demo-agents";
 import { demoTaskId, MEMBER_IDS } from "@/seed/demo-data";
 
@@ -10,12 +10,10 @@ import { demoTaskId, MEMBER_IDS } from "@/seed/demo-data";
 export type DemoKnowledgeEntry = {
   id: string;
   title: string;
-  type: KnowledgeEntryType;
-  body: string;
   authorId: string;
   /** Сколько часов назад от запуска seed создана запись. */
   hoursAgo: number;
-};
+} & EntryContent;
 
 export type DemoKnowledgeLink = {
   id: string;
@@ -37,6 +35,8 @@ export const KNOWLEDGE_IDS = {
   teamLoad: entry(7),
   loadLimit: entry(8),
   weeklyReport: entry(9),
+  caseComplaints: entry(10),
+  caseMockups: entry(11),
 } as const;
 
 const ids = KNOWLEDGE_IDS;
@@ -114,6 +114,30 @@ export const DEMO_KNOWLEDGE_ENTRIES: DemoKnowledgeEntry[] = [
     authorId: MEMBER_IDS.maria,
     hoursAgo: 160,
   },
+  {
+    id: ids.caseComplaints,
+    title: "Разбор: оплата не проходила с первого раза",
+    type: "case",
+    problem:
+      "В поддержку пришли жалобы: после нажатия «Оплатить» экран показывал ошибку, хотя платёж проходил. Люди нажимали ещё раз.",
+    actions:
+      "Нашли причину: экран не дожидался ответа, если тот шёл дольше пяти секунд. Увеличили ожидание и закрыли повторное нажатие, пока платёж идёт.",
+    result: "За неделю после исправления новых жалоб не было.",
+    authorId: MEMBER_IDS.artem,
+    hoursAgo: 80,
+  },
+  {
+    id: ids.caseMockups,
+    title: "Разбор: макеты онбординга пришли в середине спринта",
+    type: "case",
+    problem:
+      "Макеты онбординга пришли в середине спринта 24, и разработка ждала их несколько дней.",
+    actions:
+      "Договорились на ретро: задача попадает в спринт, только когда макеты готовы. Проверяем это на груминге.",
+    result: "Перед спринтом 25 проверили все задачи: макеты были готовы заранее.",
+    authorId: MEMBER_IDS.nikita,
+    hoursAgo: 60,
+  },
 ];
 
 const toEntry = (id: string): LinkTarget => ({ kind: "entry", id });
@@ -138,6 +162,10 @@ const LINKS: [source: string, type: KnowledgeLinkType, target: LinkTarget][] = [
   [ids.loadLimit, "based_on", toEntry(ids.teamLoad)],
   [ids.loadLimit, "affects", toTask(5)],
   [ids.weeklyReport, "relates_to", toAgent(AGENT_IDS.reporter)],
+  [ids.caseComplaints, "affects", toTask(8)],
+  [ids.caseComplaints, "relates_to", toEntry(ids.conversion)],
+  [ids.caseMockups, "affects", toTask(3)],
+  [ids.caseMockups, "relates_to", toEntry(ids.onboarding)],
 ];
 
 export const DEMO_KNOWLEDGE_LINKS: DemoKnowledgeLink[] = LINKS.map(

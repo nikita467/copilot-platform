@@ -90,8 +90,8 @@ describe("seedDemoData с настоящей базой", () => {
       agents: 3,
       metricDays: buildProductMetricRows(NOW).days.length,
       aiServices: 5,
-      knowledgeEntries: 9,
-      knowledgeLinks: 17,
+      knowledgeEntries: 11,
+      knowledgeLinks: 21,
       rooms: 2,
       sprints: 2,
     });
@@ -167,8 +167,8 @@ describe("seedDemoData с настоящей базой", () => {
       agents: 3,
       metricDays: buildProductMetricRows(NOW).days.length,
       aiServices: 5,
-      knowledgeEntries: 9,
-      knowledgeLinks: 17,
+      knowledgeEntries: 11,
+      knowledgeLinks: 21,
       rooms: 2,
       sprints: 2,
     };

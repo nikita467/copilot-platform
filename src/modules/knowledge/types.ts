@@ -3,8 +3,19 @@
  * Файл нарочно без импортов базы: его используют компоненты в браузере.
  */
 
-export const KNOWLEDGE_ENTRY_TYPES = ["decision", "research", "metric", "agreement"] as const;
+/** Записи с одним текстом. */
+export const TEXT_ENTRY_TYPES = ["decision", "research", "metric", "agreement"] as const;
+export type TextEntryType = (typeof TEXT_ENTRY_TYPES)[number];
+
+/** Разбор: вместо текста — «Проблема», «Что сделали» и «Результат» (ADR 0025). */
+export const CASE_TYPE = "case";
+
+export const KNOWLEDGE_ENTRY_TYPES = [...TEXT_ENTRY_TYPES, CASE_TYPE] as const;
 export type KnowledgeEntryType = (typeof KNOWLEDGE_ENTRY_TYPES)[number];
+
+/** Поля разбора в том порядке, в каком их читают. */
+export const CASE_FIELDS = ["problem", "actions", "result"] as const;
+export type CaseField = (typeof CASE_FIELDS)[number];
 
 /** «Связано с» одинаково в обе стороны, у остальных есть направление: откуда → куда. */
 export const KNOWLEDGE_LINK_TYPES = ["based_on", "affects", "relates_to"] as const;
@@ -16,6 +27,18 @@ export type LinkTargetKind = (typeof LINK_TARGET_KINDS)[number];
 
 export const ENTRY_TITLE_MAX_LENGTH = 120;
 export const ENTRY_BODY_MAX_LENGTH = 10_000;
+export const CASE_FIELD_MAX_LENGTH = 5_000;
+
+export type TextContent = { type: TextEntryType; body: string };
+/** null — поле ещё не заполнили: что сделали и чем кончилось, часто узнают позже. */
+export type CaseContent = {
+  type: typeof CASE_TYPE;
+  problem: string;
+  actions: string | null;
+  result: string | null;
+};
+/** Содержание записи: у разбора свои поля, у остальных типов — текст. */
+export type EntryContent = TextContent | CaseContent;
 
 export type KnowledgeEntryListItem = {
   id: string;
@@ -38,10 +61,10 @@ export type KnowledgeLink = {
   object: LinkedObject;
 };
 
-export type KnowledgeEntryCard = KnowledgeEntryListItem & {
-  body: string;
-  links: KnowledgeLink[];
-};
+export type KnowledgeEntryCard = KnowledgeEntryListItem &
+  EntryContent & {
+    links: KnowledgeLink[];
+  };
 
 /** Из чего выбирать при добавлении связи. */
 export type LinkTargets = Record<LinkTargetKind, { id: string; title: string }[]>;

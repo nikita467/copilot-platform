@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import messages from "@/messages/ru.json";
-import { parseEntryForm } from "@/modules/knowledge/entry-form-schema";
+import { parseEntryForm, toEntryFormValues } from "@/modules/knowledge/entry-form-schema";
 import { parseLinkForm, toTargetValue } from "@/modules/knowledge/link-form-schema";
 import { getLinkLabel, groupLinks } from "@/modules/knowledge/link-groups";
 import {
+  CASE_FIELD_MAX_LENGTH,
   ENTRY_BODY_MAX_LENGTH,
   ENTRY_TITLE_MAX_LENGTH,
   type KnowledgeLink,
@@ -45,6 +46,70 @@ describe("форма записи", () => {
         body: "Текст не длиннее 10000 символов",
       },
     });
+  });
+});
+
+describe("форма разбора", () => {
+  const valid = { title: "Разбор", type: "case", problem: "Оплата падала" };
+
+  it("обязательна только проблема: пустые и пробельные поля становятся null", () => {
+    const data = { ...valid, actions: null, result: null };
+    expect(parseEntryForm(valid)).toEqual({ success: true, data });
+    expect(parseEntryForm({ ...valid, actions: "", result: " \r\n " })).toEqual({
+      success: true,
+      data,
+    });
+  });
+
+  it("обрезает пробелы и приводит переносы строк в каждом поле", () => {
+    const result = parseEntryForm({
+      ...valid,
+      problem: " Раз\r\nДва ",
+      actions: " Починили\r\n",
+      result: "Жалоб нет ",
+    });
+    expect(result).toEqual({
+      success: true,
+      data: { ...valid, problem: "Раз\nДва", actions: "Починили", result: "Жалоб нет" },
+    });
+  });
+
+  it("поля чужого типа отбрасываются и не мешают", () => {
+    const both = { title: "Запись", body: "Текст", problem: "Проблема", actions: "", result: "Да" };
+    expect(parseEntryForm({ ...both, type: "case" })).toEqual({
+      success: true,
+      data: { title: "Запись", type: "case", problem: "Проблема", actions: null, result: "Да" },
+    });
+    expect(parseEntryForm({ ...both, type: "decision" })).toEqual({
+      success: true,
+      data: { title: "Запись", type: "decision", body: "Текст" },
+    });
+  });
+
+  it("без проблемы и с длинными полями — ошибка у каждого поля", () => {
+    expect(parseEntryForm({ type: "case", title: "", problem: " " })).toEqual({
+      success: false,
+      fieldErrors: { title: e.titleRequired, problem: e.problemRequired },
+    });
+    const max = "я".repeat(CASE_FIELD_MAX_LENGTH);
+    expect(parseEntryForm({ ...valid, problem: max, actions: max, result: max }).success).toBe(
+      true,
+    );
+    const tooLong = "Текст не длиннее 5000 символов";
+    const long = `${max}я`;
+    expect(parseEntryForm({ ...valid, problem: long, actions: long, result: long })).toEqual({
+      success: false,
+      fieldErrors: { problem: tooLong, actions: tooLong, result: tooLong },
+    });
+  });
+
+  it("запись → поля формы → та же запись", () => {
+    for (const entry of [
+      { title: "Разбор", type: "case", problem: "П", actions: null, result: "Р" },
+      { title: "Решение", type: "decision", body: "Текст" },
+    ] as const) {
+      expect(parseEntryForm(toEntryFormValues(entry))).toEqual({ success: true, data: entry });
+    }
   });
 });
 

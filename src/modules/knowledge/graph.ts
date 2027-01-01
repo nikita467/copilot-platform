@@ -50,6 +50,7 @@ export const toNodeKey = ({ kind, id }: LinkTarget): string => `${kind}:${id}`;
 export const GRAPH_COLUMNS = [
   "metric",
   "research",
+  "case",
   "decision",
   "agreement",
   "task",

@@ -48,6 +48,28 @@ describe("форма записи", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/knowledge", "layout");
   });
 
+  it("разбор: поля доходят до сервиса, скрытый текст отбрасывается", async () => {
+    createKnowledgeEntry.mockResolvedValue({ status: "created", id: ID });
+    const values = { title: "Разбор", type: "case", problem: "Проблема", actions: "", result: "" };
+    const state = await createEntryAction(START, toFormData({ ...values, body: "" }));
+    expect(state.savedId).toBe(ID);
+    expect(createKnowledgeEntry).toHaveBeenCalledWith(
+      { ...values, actions: null, result: null },
+      ME,
+    );
+  });
+
+  it("смена типа на разбор и обратно: ошибка у поля «Тип»", async () => {
+    updateKnowledgeEntry.mockResolvedValue("type_locked");
+    const edit = async (values: Record<string, string>) =>
+      (await updateEntryAction(ID, START, toFormData(values))).fieldErrors.type;
+    expect(await edit({ title: "Разбор", type: "case", problem: "Проблема" })).toBe(
+      t.form.typeLocked.text,
+    );
+    expect(await edit(VALUES)).toBe(t.form.typeLocked.case);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("ошибки в полях: введённое возвращается, сервис не вызван", async () => {
     const state = await createEntryAction(START, toFormData({ ...VALUES, title: " " }));
     expect(state.fieldErrors.title).toBe(t.form.errors.titleRequired);

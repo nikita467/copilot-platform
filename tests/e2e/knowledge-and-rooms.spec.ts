@@ -28,6 +28,39 @@ test("Алина добавляет запись в базу знаний", asyn
   await expect(page.getByRole("link", { name: title })).toBeVisible();
 });
 
+test("Алина пишет разбор: сначала проблема, результат позже", async ({ page }) => {
+  const t = messages.Knowledge;
+  const title = uniqueName("Разбор оплаты");
+  await loginAs(page, "alina", "/knowledge");
+
+  await page.getByRole("button", { name: t.newEntry }).click();
+  const create = page.getByRole("dialog", { name: t.form.createTitle });
+  await create.getByLabel(t.form.fields.title).fill(title);
+  await create.getByLabel(t.form.fields.type).selectOption(t.types.case);
+  await expect(create.getByLabel(t.form.fields.body, { exact: true })).toBeHidden();
+  await create.getByRole("button", { name: t.form.createSubmit }).click();
+  await expect(create.getByText(t.form.errors.problemRequired)).toBeVisible();
+  await create.getByLabel(t.case.fields.problem).fill("Платёж не проходил с первого раза.");
+  await create.getByRole("button", { name: t.form.createSubmit }).click();
+
+  await expect(page).toHaveURL(/\/knowledge\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByText(t.case.empty)).toHaveCount(2);
+
+  await page.getByRole("button", { name: t.form.edit }).click();
+  const edit = page.getByRole("dialog", { name: t.form.editTitle });
+  await edit.getByLabel(t.case.fields.actions).fill("Увеличили время ожидания.");
+  await edit.getByLabel(t.case.fields.result).fill("Жалоб больше нет.");
+  await edit.getByRole("button", { name: t.form.editSubmit }).click();
+  await expect(edit).toBeHidden();
+  await page.reload();
+  await expect(page.getByText("Жалоб больше нет.")).toBeVisible();
+  await expect(page.getByText(t.case.empty)).toHaveCount(0);
+
+  await page.goto("/knowledge?type=case");
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+});
+
 test("Алина создаёт комнату: она ведущая, Мария приглашена", async ({ page }) => {
   const t = messages.Rooms;
   const title = uniqueName("Груминг оплаты");

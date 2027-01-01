@@ -9,6 +9,7 @@ import { loadLocalEnv } from "@/lib/db/load-env";
 import type { Actor } from "@/modules/auth/permissions";
 import * as auditRepository from "@/modules/audit/repository";
 import { auditLog } from "@/modules/audit/schema";
+import type { EntryInput } from "@/modules/knowledge/entry-form-schema";
 import { getKnowledgeGraph } from "@/modules/knowledge/graph-service";
 import type { LinkInput } from "@/modules/knowledge/link-form-schema";
 import { knowledgeEntries, knowledgeLinks } from "@/modules/knowledge/schema";
@@ -45,6 +46,13 @@ loadLocalEnv();
 const ME = MEMBER_IDS.nikita;
 const AS_ME: Actor = { memberId: ME, role: "owner" };
 const INPUT = { title: "Решение: новый возврат", type: "decision", body: "Текст" } as const;
+const CASE = {
+  title: "Разбор: возвраты",
+  type: "case",
+  problem: "Возвраты шли неделю",
+  actions: null,
+  result: null,
+} as const;
 const KNOWLEDGE_EVENTS = inArray(auditLog.entityType, ["knowledge_entry", "knowledge_link"]);
 
 const link = (type: KnowledgeLinkType, id: string, kind: LinkTargetKind = "entry"): LinkInput => ({
@@ -53,7 +61,7 @@ const link = (type: KnowledgeLinkType, id: string, kind: LinkTargetKind = "entry
 });
 
 /** Новая запись; отказ здесь — ошибка теста. */
-async function createEntry(input: typeof INPUT, actor: Actor): Promise<string> {
+async function createEntry(input: EntryInput, actor: Actor): Promise<string> {
   const result = await createKnowledgeEntry(input, actor);
   if (result.status !== "created") throw new Error(`запись не создана: ${result.status}`);
   return result.id;
@@ -100,8 +108,8 @@ afterAll(async () => {
 describe("список", () => {
   it("без фильтров: все записи, новые сверху", async () => {
     const { items, total } = await getKnowledgeEntries({ type: null, query: "" });
-    expect(total).toBe(9);
-    expect(items).toHaveLength(9);
+    expect(total).toBe(11);
+    expect(items).toHaveLength(11);
     expect(items[0]).toMatchObject({ id: IDS.simplifyPayment, authorName: "Никита" });
     const dates = items.map(({ createdAt }) => createdAt);
     expect(dates).toEqual([...dates].sort().reverse());
@@ -118,7 +126,7 @@ describe("список", () => {
     ]);
     expect(await getKnowledgeEntries({ type: "metric", query: "конверси" })).toMatchObject({
       items: [{ id: IDS.conversion }],
-      total: 9,
+      total: 11,
     });
     expect(await titles("decision", "загрузка")).toEqual([]);
   });
@@ -133,7 +141,7 @@ describe("список", () => {
       .update(knowledgeEntries)
       .set({ deletedAt: new Date() })
       .where(eq(knowledgeEntries.id, IDS.dropReasons));
-    expect((await getKnowledgeEntries({ type: null, query: "" })).total).toBe(8);
+    expect((await getKnowledgeEntries({ type: null, query: "" })).total).toBe(10);
     expect(await getKnowledgeEntryCard(IDS.dropReasons)).toBeNull();
     const linked = (await linksOf(IDS.simplifyPayment)).map(({ object }) => object.id);
     expect(linked).not.toContain(IDS.dropReasons);
@@ -236,7 +244,7 @@ describe("связи", () => {
 
   it("в вариантах для связи нет самой записи", async () => {
     const targets = await getLinkTargets(IDS.release);
-    expect(targets.entry).toHaveLength(8);
+    expect(targets.entry).toHaveLength(10);
     expect(targets.entry.map(({ id }) => id)).not.toContain(IDS.release);
     expect(targets.task.map(({ id }) => id)).toContain(demoTaskId(9));
     expect(targets.agent).toHaveLength(3);
@@ -252,8 +260,8 @@ describe("граф", () => {
 
   it("все записи, связанные с ними задачи и агенты, все связи", async () => {
     const graph = await getKnowledgeGraph(TODAY);
-    expect(countKinds(graph)).toEqual([9, 7, 3]);
-    expect(graph.edges).toHaveLength(17);
+    expect(countKinds(graph)).toEqual([11, 7, 3]);
+    expect(graph.edges).toHaveLength(21);
     expect(graph.nodes).toContainEqual(
       expect.objectContaining({ kind: "agent", id: AGENT_IDS.planner }),
     );
@@ -275,8 +283,79 @@ describe("граф", () => {
       .where(eq(tasks.id, demoTaskId(3)));
     const graph = await getKnowledgeGraph(TODAY);
     // Вместе со связью ушёл агент отчётов: больше он ни с чем не связан.
-    expect(countKinds(graph)).toEqual([9, 6, 2]);
-    expect(graph.edges).toHaveLength(15);
+    expect(countKinds(graph)).toEqual([11, 6, 2]);
+    expect(graph.edges).toHaveLength(18);
+  });
+});
+
+describe("разбор", () => {
+  it("создаётся с одной проблемой, остальное дописывают позже; в журнале только изменения", async () => {
+    const id = await createEntry(CASE, AS_ME);
+    const card = await getKnowledgeEntryCard(id);
+    expect(card).toMatchObject(CASE);
+    expect(card).not.toHaveProperty("body");
+
+    const finished = { ...CASE, actions: "Ускорили проверку", result: "Возврат за день" };
+    expect(await updateKnowledgeEntry(id, finished, AS_ME)).toBe("updated");
+    expect(await updateKnowledgeEntry(id, finished, AS_ME)).toBe("no_changes");
+    expect(await getKnowledgeEntryCard(id)).toMatchObject(finished);
+    expect(await events()).toMatchObject([
+      { action: "created", before: null, after: { ...CASE, authorId: ME } },
+      {
+        action: "updated",
+        before: { actions: null, result: null },
+        after: { actions: "Ускорили проверку", result: "Возврат за день" },
+      },
+    ]);
+  });
+
+  it("поле можно снова очистить", async () => {
+    const id = await createEntry({ ...CASE, result: "Рано радовались" }, AS_ME);
+    expect(await updateKnowledgeEntry(id, CASE, AS_ME)).toBe("updated");
+    expect(await getKnowledgeEntryCard(id)).toMatchObject({ result: null });
+  });
+
+  it("не превращается в обычную запись и наоборот: ничего не меняется", async () => {
+    const before = await snapshot();
+    expect(await updateKnowledgeEntry(IDS.caseMockups, INPUT, AS_ME)).toBe("type_locked");
+    expect(await updateKnowledgeEntry(IDS.release, CASE, AS_ME)).toBe("type_locked");
+    expect(await snapshot()).toEqual(before);
+    expect(await events()).toEqual([]);
+    // Между обычными типами менять можно, как и раньше.
+    expect(await updateKnowledgeEntry(IDS.release, INPUT, AS_ME)).toBe("updated");
+  });
+
+  it("фильтр, связи и граф: в панели видна проблема", async () => {
+    expect(await titles("case", "")).toEqual([
+      "Разбор: макеты онбординга пришли в середине спринта",
+      "Разбор: оплата не проходила с первого раза",
+    ]);
+    const id = await createEntry(CASE, AS_ME);
+    expect(await addKnowledgeLink(id, link("affects", demoTaskId(4), "task"), AS_ME)).toBe("added");
+    const { nodes } = await getKnowledgeGraph(toLocalIsoDate(new Date()));
+    expect(nodes.find((node) => node.id === id)).toMatchObject({
+      entryType: "case",
+      excerpt: CASE.problem,
+    });
+  });
+
+  it("база не принимает содержание чужого типа и пустые строки", async () => {
+    const insert = (row: Partial<typeof knowledgeEntries.$inferInsert>) =>
+      getDb()
+        .insert(knowledgeEntries)
+        .values({ title: "Т", type: "case", authorId: ME, ...row });
+    const mismatch = { cause: { constraint: "knowledge_entries_content_matches_type" } };
+    await expect(insert({})).rejects.toMatchObject(mismatch);
+    await expect(insert({ body: "Текст" })).rejects.toMatchObject(mismatch);
+    await expect(insert({ body: "Текст", problem: "П" })).rejects.toMatchObject(mismatch);
+    await expect(insert({ type: "decision" })).rejects.toMatchObject(mismatch);
+    await expect(insert({ type: "decision", body: "Текст", result: "Р" })).rejects.toMatchObject(
+      mismatch,
+    );
+    const length = { cause: { constraint: "knowledge_entries_case_length" } };
+    await expect(insert({ problem: "" })).rejects.toMatchObject(length);
+    await expect(insert({ problem: "П", result: "" })).rejects.toMatchObject(length);
+    await expect(insert({ problem: "П", actions: "я".repeat(5001) })).rejects.toMatchObject(length);
   });
 });
 
@@ -338,7 +417,9 @@ describe("журнал", () => {
     const [first] = await linksOf(IDS.release);
 
     expect(await createKnowledgeEntry(INPUT, viewer)).toEqual({ status: "forbidden" });
+    expect(await createKnowledgeEntry(CASE, viewer)).toEqual({ status: "forbidden" });
     expect(await updateKnowledgeEntry(IDS.release, INPUT, viewer)).toBe("forbidden");
+    expect(await updateKnowledgeEntry(IDS.caseMockups, CASE, viewer)).toBe("forbidden");
     expect(await addKnowledgeLink(IDS.release, link("affects", IDS.conversion), viewer)).toBe(
       "forbidden",
     );

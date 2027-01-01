@@ -4,6 +4,7 @@ import { check, index, pgEnum, pgTable, text, uniqueIndex, uuid } from "drizzle-
 import { baseColumns } from "@/lib/db/columns";
 import { agents } from "@/modules/agents/schema";
 import {
+  CASE_FIELD_MAX_LENGTH,
   ENTRY_BODY_MAX_LENGTH,
   ENTRY_TITLE_MAX_LENGTH,
   KNOWLEDGE_ENTRY_TYPES,
@@ -15,14 +16,20 @@ import { teamMembers } from "@/modules/team/schema";
 export const knowledgeEntryType = pgEnum("knowledge_entry_type", KNOWLEDGE_ENTRY_TYPES);
 export const knowledgeLinkType = pgEnum("knowledge_link_type", KNOWLEDGE_LINK_TYPES);
 
-/** Записи базы знаний (ADR 0007). Текст обычный, без разметки. */
+/**
+ * Записи базы знаний (ADR 0007). Текст обычный, без разметки. У разбора (ADR 0025) вместо `body`
+ * заполнены `problem` и, когда станет известно, `actions` и `result`.
+ */
 export const knowledgeEntries = pgTable(
   "knowledge_entries",
   {
     ...baseColumns,
     title: text("title").notNull(),
     type: knowledgeEntryType("type").notNull(),
-    body: text("body").notNull(),
+    body: text("body"),
+    problem: text("problem"),
+    actions: text("actions"),
+    result: text("result"),
     authorId: uuid("author_id")
       .notNull()
       .references(() => teamMembers.id),
@@ -36,6 +43,23 @@ export const knowledgeEntries = pgTable(
     check(
       "knowledge_entries_body_length",
       sql`char_length(${table.body}) between 1 and ${sql.raw(String(ENTRY_BODY_MAX_LENGTH))}`,
+    ),
+    // Пустое поле — null, а не пустая строка; проверка длины null пропускает.
+    check(
+      "knowledge_entries_case_length",
+      sql`char_length(${table.problem}) between 1 and ${sql.raw(String(CASE_FIELD_MAX_LENGTH))}
+        and char_length(${table.actions}) between 1 and ${sql.raw(String(CASE_FIELD_MAX_LENGTH))}
+        and char_length(${table.result}) between 1 and ${sql.raw(String(CASE_FIELD_MAX_LENGTH))}`,
+    ),
+    // "case" сравниваем как текст: новое значение enum нельзя использовать в той же транзакции,
+    // где его добавили, а миграции накатываются одной транзакцией.
+    check(
+      "knowledge_entries_content_matches_type",
+      sql`case when ${table.type}::text = 'case'
+        then ${table.body} is null and ${table.problem} is not null
+        else ${table.body} is not null
+          and num_nonnulls(${table.problem}, ${table.actions}, ${table.result}) = 0
+        end`,
     ),
   ],
 );

@@ -11,6 +11,7 @@ import {
   type NewKnowledgeEntryRow,
   type NewKnowledgeLinkRow,
 } from "@/modules/knowledge/schema";
+import type { EntryColumns } from "@/modules/knowledge/entry-content";
 import type { KnowledgeEntryType, LinkTarget } from "@/modules/knowledge/types";
 import { tasks } from "@/modules/tasks/schema";
 import { teamMembers } from "@/modules/team/schema";
@@ -85,7 +86,7 @@ export async function insertEntry(
 export async function updateEntryFields(
   tx: DbTransaction,
   id: string,
-  patch: Pick<KnowledgeEntryRow, "title" | "type" | "body">,
+  patch: EntryColumns,
 ): Promise<void> {
   await tx.update(knowledgeEntries).set(patch).where(eq(knowledgeEntries.id, id));
 }
