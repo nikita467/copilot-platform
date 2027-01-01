@@ -46,7 +46,9 @@ test("Алина пишет разбор: сначала проблема, ре�
 
   await expect(page).toHaveURL(/\/knowledge\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  await expect(page.getByText(t.case.empty)).toHaveCount(2);
+  // Только видимые: в скрытой прошлой странице, списке записей, такие подписи тоже есть.
+  const empty = page.getByText(t.case.empty).filter({ visible: true });
+  await expect(empty).toHaveCount(2);
 
   await page.getByRole("button", { name: t.form.edit }).click();
   const edit = page.getByRole("dialog", { name: t.form.editTitle });
@@ -56,7 +58,7 @@ test("Алина пишет разбор: сначала проблема, ре�
   await expect(edit).toBeHidden();
   await page.reload();
   await expect(page.getByText("Жалоб больше нет.")).toBeVisible();
-  await expect(page.getByText(t.case.empty)).toHaveCount(0);
+  await expect(empty).toHaveCount(0);
 
   await page.goto("/knowledge?type=case");
   await expect(page.getByRole("link", { name: title })).toBeVisible();

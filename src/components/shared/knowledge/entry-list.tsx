@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { CaseExcerptLines } from "@/components/shared/knowledge/case-excerpt";
 import { EntryTypeBadge } from "@/components/shared/knowledge/entry-type-badge";
 import { ReviewBadge } from "@/components/shared/knowledge/review-badge";
 import { formatDateTime } from "@/lib/format";
@@ -8,7 +9,7 @@ import type { KnowledgeEntryListItem } from "@/modules/knowledge/types";
 
 const t = messages.Knowledge;
 
-/** Список записей. Ссылка — название, рядом автор, дата, тип и отметка «Проверено». */
+/** Список записей. Ссылка — название, рядом автор, дата, тип и отметка «Проверено», у разбора — начало его полей. */
 export function EntryList({ entries }: { entries: KnowledgeEntryListItem[] }) {
   return (
     <ul
@@ -34,6 +35,7 @@ export function EntryList({ entries }: { entries: KnowledgeEntryListItem[] }) {
               <span aria-hidden> · </span>
               <time dateTime={entry.createdAt}>{formatDateTime(new Date(entry.createdAt))}</time>
             </p>
+            {entry.caseExcerpt && <CaseExcerptLines excerpt={entry.caseExcerpt} />}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {entry.review && <ReviewBadge review={entry.review} />}

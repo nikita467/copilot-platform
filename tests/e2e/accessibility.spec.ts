@@ -11,6 +11,7 @@ import { SPRINT_IDS } from "@/seed/demo-sprints";
 
 import { expectAccessible } from "./support/accessibility";
 import { loginAs } from "./support/login";
+import { uniqueName } from "./support/unique-name";
 
 // Автопроверка находит только часть ошибок: контраст, подписи, роли, порядок заголовков.
 // Остальное — по чек-листу docs/accessibility.md.
@@ -101,6 +102,40 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
       const form = page.getByRole("dialog", { name: t.form.editTitle });
       await expect(form.getByLabel(t.case.fields.result)).toBeVisible();
       await expectAccessible(page, `${path}, форма`);
+    });
+
+    test("список с разборами на телефоне: длинный текст не растягивает страницу", async ({
+      page,
+    }) => {
+      const t = messages.Knowledge;
+      const title = uniqueName("Разбор с длинным словом");
+      await loginAs(page, "alina", "/knowledge?type=case");
+      await page.setViewportSize({ width: 375, height: 667 });
+      await page.getByRole("button", { name: t.newEntry }).click();
+      const form = page.getByRole("dialog", { name: t.form.createTitle });
+      await form.getByLabel(t.form.fields.title).fill(title);
+      await form.getByLabel(t.form.fields.type).selectOption(t.types.case);
+      await form.getByLabel(t.case.fields.problem).fill("безпробелов".repeat(40));
+      await form.getByRole("button", { name: t.form.createSubmit }).click();
+      await expect(page).toHaveURL(/\/knowledge\/[0-9a-f-]{36}$/);
+
+      await page.goto("/knowledge?type=case");
+      const row = page.getByRole("main").getByRole("listitem").filter({ hasText: title });
+      await expect(row.getByText(t.case.empty)).toHaveCount(2);
+      // Каждое поле — ровно одна строка: подпись и текст рядом и одной высоты.
+      for (const field of await row.locator("dl > div").all()) {
+        const [label, value] = [
+          await field.locator("dt").boundingBox(),
+          await field.locator("dd").boundingBox(),
+        ];
+        expect(value?.y).toBe(label?.y);
+        expect(value?.height).toBe(label?.height);
+      }
+      await expectAccessible(page, "/knowledge?type=case, телефон");
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(0);
     });
 
     test("форма задачи и ассистент без нарушений", async ({ page }) => {

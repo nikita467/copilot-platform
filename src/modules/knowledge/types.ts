@@ -42,6 +42,9 @@ export type CaseContent = {
 /** Содержание записи: у разбора свои поля, у остальных типов — текст. */
 export type EntryContent = TextContent | CaseContent;
 
+/** Начало каждого поля разбора одной строкой. null — поле ещё не заполнили. */
+export type CaseExcerpt = Omit<CaseContent, "type">;
+
 /** Отметка «Проверено» (ADR 0026). */
 export type EntryReview = {
   reviewerName: string;
@@ -51,7 +54,8 @@ export type EntryReview = {
   isSelfReview: boolean;
 };
 
-export type KnowledgeEntryListItem = {
+/** Общее для списка и страницы записи. */
+type KnowledgeEntryHead = {
   id: string;
   title: string;
   type: KnowledgeEntryType;
@@ -60,6 +64,11 @@ export type KnowledgeEntryListItem = {
   createdAt: string;
   /** null — ещё не проверили или после проверки запись изменили. */
   review: EntryReview | null;
+};
+
+export type KnowledgeEntryListItem = KnowledgeEntryHead & {
+  /** null — запись не разбор. */
+  caseExcerpt: CaseExcerpt | null;
 };
 
 export type LinkTarget = { kind: LinkTargetKind; id: string };
@@ -74,7 +83,7 @@ export type KnowledgeLink = {
   object: LinkedObject;
 };
 
-export type KnowledgeEntryCard = KnowledgeEntryListItem &
+export type KnowledgeEntryCard = KnowledgeEntryHead &
   EntryContent & {
     links: KnowledgeLink[];
     authorId: string;

@@ -1,6 +1,7 @@
 import { listAgents } from "@/modules/agents/repository";
 import type { AgentRow } from "@/modules/agents/schema";
 import { toEntryContent } from "@/modules/knowledge/entry-content";
+import { toExcerpt } from "@/modules/knowledge/excerpt";
 import {
   buildKnowledgeGraph,
   type GraphLink,
@@ -19,13 +20,6 @@ import { getDisplayStatus } from "@/modules/tasks/task-status";
 /** Сколько символов текста записи видно в боковой панели. Целиком он на странице записи. */
 export const EXCERPT_MAX_LENGTH = 200;
 
-/** Начало текста. Режем по символам, а не по кодам, чтобы не разрезать эмодзи. */
-export function toExcerpt(body: string): string {
-  const symbols = [...body];
-  if (symbols.length <= EXCERPT_MAX_LENGTH) return body;
-  return `${symbols.slice(0, EXCERPT_MAX_LENGTH).join("").trimEnd()}…`;
-}
-
 /** О чём запись: текст, а у разбора — проблема. */
 function getLead(entry: EntryWithAuthor): string {
   const content = toEntryContent(entry);
@@ -39,7 +33,7 @@ const fromEntry = (entry: EntryWithAuthor): GraphObject => ({
   entryType: entry.type,
   authorName: entry.authorName,
   createdAt: entry.createdAt.toISOString(),
-  excerpt: toExcerpt(getLead(entry)),
+  excerpt: toExcerpt(getLead(entry), EXCERPT_MAX_LENGTH),
 });
 
 const fromTask = (task: TaskWithAssignee, today: string): GraphObject => ({
