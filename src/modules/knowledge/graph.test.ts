@@ -64,6 +64,14 @@ describe("buildKnowledgeGraph", () => {
     expect(graph.nodes[0]).toMatchObject({ title: "Запись m", entryType: "metric" });
   });
 
+  it("разборы стоят после исследований и перед решениями", () => {
+    const graph = buildKnowledgeGraph(
+      [entry("d"), entry("c", "case"), entry("r", "research"), entry("g", "agreement")],
+      [],
+    );
+    expect(keys(graph.nodes)).toEqual(["entry:r", "entry:c", "entry:d", "entry:g"]);
+  });
+
   it("запись без связей в графе есть, задачи и агента без связей нет", () => {
     const graph = buildKnowledgeGraph([entry("a"), task("t"), agent("g")], []);
     expect(keys(graph.nodes)).toEqual(["entry:a"]);

@@ -6,18 +6,19 @@ import { useCallback, useState } from "react";
 import { updateEntryAction } from "@/app/(app)/knowledge/actions";
 import { initialEntryFormState } from "@/app/(app)/knowledge/form-state";
 import { EntrySheet } from "@/components/shared/knowledge/entry-sheet";
+import { toEntryFormValues } from "@/modules/knowledge/entry-form-schema";
 import messages from "@/messages/ru.json";
-import type { KnowledgeEntryCard } from "@/modules/knowledge/types";
+import { CASE_TYPE, type EntryContent, TEXT_ENTRY_TYPES } from "@/modules/knowledge/types";
 
 const t = messages.Knowledge.form;
 
-type EditEntryButtonProps = { entry: Pick<KnowledgeEntryCard, "id" | "title" | "type" | "body"> };
+type EditEntryButtonProps = { entry: { id: string; title: string } & EntryContent };
 
 /** «Редактировать»: та же форма с текущими полями. После сохранения рядом появляется подтверждение. */
 export function EditEntryButton({ entry }: EditEntryButtonProps) {
   const [saved, setSaved] = useState(false);
   const handleSaved = useCallback(() => setSaved(true), []);
-  const { id, title, type, body } = entry;
+  const isCase = entry.type === CASE_TYPE;
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -30,8 +31,10 @@ export function EditEntryButton({ entry }: EditEntryButtonProps) {
         icon={PencilIcon}
         title={t.editTitle}
         description={t.editDescription}
-        action={updateEntryAction.bind(null, id)}
-        initialState={initialEntryFormState({ title, type, body })}
+        action={updateEntryAction.bind(null, entry.id)}
+        initialState={initialEntryFormState(toEntryFormValues(entry))}
+        types={isCase ? [CASE_TYPE] : TEXT_ENTRY_TYPES}
+        typeHint={isCase ? t.typeLocked.case : t.typeLocked.text}
         submitLabel={t.editSubmit}
         onOpen={() => setSaved(false)}
         onSaved={handleSaved}

@@ -91,6 +91,11 @@ const PAGES: { path: string; data: string; actions: string[] }[] = [
   },
   { path: "/knowledge", data: "Договорённость: релиз 2.0", actions: [m.Knowledge.newEntry] },
   {
+    path: `/knowledge/${KNOWLEDGE_IDS.caseComplaints}`,
+    data: m.Knowledge.case.fields.problem,
+    actions: [m.Knowledge.form.edit, m.Knowledge.links.submit],
+  },
+  {
     path: `/knowledge/${KNOWLEDGE_IDS.release}`,
     data: "Договорённость: релиз 2.0",
     actions: [m.Knowledge.form.edit, m.Knowledge.links.submit],
@@ -127,6 +132,8 @@ test("Денис открывает из меню все разделы", async 
 });
 
 test("владелец видит кнопки, которые меняют данные", async ({ page }) => {
+  // Почти 20 страниц подряд: обычных 30 секунд на тест впритык.
+  test.setTimeout(90_000);
   await login(page, "nikita");
   for (const target of PAGES) {
     await test.step(target.path, async () => {
@@ -137,6 +144,7 @@ test("владелец видит кнопки, которые меняют да
 });
 
 test("Денис на тех же страницах не видит ни одной из этих кнопок", async ({ page }) => {
+  test.setTimeout(90_000);
   const allActions = [...new Set(PAGES.flatMap(({ actions }) => actions))];
   await login(page, "denis");
   for (const target of PAGES) {

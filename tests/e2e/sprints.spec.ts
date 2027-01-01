@@ -67,7 +67,8 @@ test("владелец создаёт спринт, наполняет, прав
   await edit.getByLabel(s.form.fields.goal).fill("Проверить спринты");
   await edit.getByRole("button", { name: s.form.save }).click();
   await expect(edit).toBeHidden();
-  await expect(page.getByText("Проверить спринты")).toBeVisible();
+  // Только видимое: в скрытой прошлой странице, списке спринтов, цель тоже могла обновиться.
+  await expect(page.getByText("Проверить спринты").filter({ visible: true })).toBeVisible();
 
   // Из карточки задачи видно, в каком она спринте.
   await page.getByRole("link", { name: kept }).click();

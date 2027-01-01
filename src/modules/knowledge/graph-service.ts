@@ -1,5 +1,6 @@
 import { listAgents } from "@/modules/agents/repository";
 import type { AgentRow } from "@/modules/agents/schema";
+import { toEntryContent } from "@/modules/knowledge/entry-content";
 import {
   buildKnowledgeGraph,
   type GraphLink,
@@ -9,6 +10,7 @@ import {
 import { fromTargetColumns } from "@/modules/knowledge/link-target";
 import { listEntries, listLinks, type EntryWithAuthor } from "@/modules/knowledge/repository";
 import type { KnowledgeLinkRow } from "@/modules/knowledge/schema";
+import { CASE_TYPE } from "@/modules/knowledge/types";
 import { listTasksWithAssignee, type TaskWithAssignee } from "@/modules/tasks/repository";
 import { getDisplayStatus } from "@/modules/tasks/task-status";
 
@@ -24,6 +26,12 @@ export function toExcerpt(body: string): string {
   return `${symbols.slice(0, EXCERPT_MAX_LENGTH).join("").trimEnd()}…`;
 }
 
+/** О чём запись: текст, а у разбора — проблема. */
+function getLead(entry: EntryWithAuthor): string {
+  const content = toEntryContent(entry);
+  return content.type === CASE_TYPE ? content.problem : content.body;
+}
+
 const fromEntry = (entry: EntryWithAuthor): GraphObject => ({
   kind: "entry",
   id: entry.id,
@@ -31,7 +39,7 @@ const fromEntry = (entry: EntryWithAuthor): GraphObject => ({
   entryType: entry.type,
   authorName: entry.authorName,
   createdAt: entry.createdAt.toISOString(),
-  excerpt: toExcerpt(entry.body),
+  excerpt: toExcerpt(getLead(entry)),
 });
 
 const fromTask = (task: TaskWithAssignee, today: string): GraphObject => ({

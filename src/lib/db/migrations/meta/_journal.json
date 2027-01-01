@@ -134,6 +134,13 @@
       "when": 1798677014523,
       "tag": "0018_sprints",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798760024445,
+      "tag": "0019_knowledge_cases",
+      "breakpoints": true
     }
   ]
 }

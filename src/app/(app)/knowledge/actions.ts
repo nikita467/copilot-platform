@@ -14,6 +14,7 @@ import {
   updateKnowledgeEntry,
   type AddLinkResult,
 } from "@/modules/knowledge/service";
+import { CASE_TYPE } from "@/modules/knowledge/types";
 
 import {
   INITIAL_LINK_FORM_STATE,
@@ -68,6 +69,10 @@ export async function updateEntryAction(
     const result = await updateKnowledgeEntry(id, parsed.data, await getCurrentActor());
     if (result === "forbidden") return { ...state, formError: messages.Auth.forbidden };
     if (result === "not_found") return { ...state, formError: form.notFound };
+    if (result === "type_locked") {
+      const reason = parsed.data.type === CASE_TYPE ? "text" : "case";
+      return { ...state, fieldErrors: { type: form.typeLocked[reason] } };
+    }
     if (result === "no_changes") return { ...state, formError: form.noChanges };
     refreshPages();
     return { ...state, savedId: id };

@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef } from "react";
 
 import { addLinkAction } from "@/app/(app)/knowledge/actions";
 import { INITIAL_LINK_FORM_STATE } from "@/app/(app)/knowledge/form-state";
@@ -21,10 +21,6 @@ import {
 
 const t = messages.Knowledge.links;
 
-const HEADING_ID = "knowledge-link-form";
-const TYPE_ID = "knowledge-link-type";
-const TARGET_ID = "knowledge-link-target";
-
 type LinkFormProps = {
   entryId: string;
   targets: LinkTargets;
@@ -39,13 +35,18 @@ export function LinkForm({ entryId, targets, onSubmit, onAdded }: LinkFormProps)
     addLinkAction.bind(null, entryId),
     INITIAL_LINK_FORM_STATE,
   );
+  // Next.js держит прошлые страницы скрытыми в разметке: с постоянными id поля собирали бы и их подписи.
+  const formId = useId();
+  const headingId = `${formId}-heading`;
+  const typeId = `${formId}-type`;
+  const targetId = `${formId}-target`;
   const formRef = useRef<HTMLFormElement>(null);
   const { fieldErrors: errors } = state;
 
   useEffect(() => {
-    if (errors.type) document.getElementById(TYPE_ID)?.focus();
-    else if (errors.target) document.getElementById(TARGET_ID)?.focus();
-  }, [errors]);
+    if (errors.type) document.getElementById(typeId)?.focus();
+    else if (errors.target) document.getElementById(targetId)?.focus();
+  }, [errors, typeId, targetId]);
 
   useEffect(() => {
     if (!state.added) return;
@@ -65,15 +66,15 @@ export function LinkForm({ entryId, targets, onSubmit, onAdded }: LinkFormProps)
     <form
       ref={formRef}
       noValidate
-      aria-labelledby={HEADING_ID}
+      aria-labelledby={headingId}
       onSubmit={handleSubmit}
       className="flex flex-col gap-4 border-t pt-4"
     >
-      <h3 id={HEADING_ID} className="font-semibold">
+      <h3 id={headingId} className="font-semibold">
         {t.addTitle}
       </h3>
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField id={TYPE_ID} name="type" label={t.fields.type} error={errors.type} required>
+        <FormField id={typeId} name="type" label={t.fields.type} error={errors.type} required>
           {(control) => (
             <NativeSelect {...control} className="w-full">
               {KNOWLEDGE_LINK_TYPES.map((type) => (
@@ -85,7 +86,7 @@ export function LinkForm({ entryId, targets, onSubmit, onAdded }: LinkFormProps)
           )}
         </FormField>
         <FormField
-          id={TARGET_ID}
+          id={targetId}
           name="target"
           label={t.fields.target}
           error={errors.target}

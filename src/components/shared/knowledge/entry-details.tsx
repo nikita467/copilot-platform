@@ -1,15 +1,16 @@
 import { RoleNotice } from "@/components/shared/auth/role-notice";
+import { CaseContentList } from "@/components/shared/knowledge/case-content-list";
 import { EditEntryButton } from "@/components/shared/knowledge/edit-entry-button";
 import { EntryTypeBadge } from "@/components/shared/knowledge/entry-type-badge";
 import { formatDateTime } from "@/lib/format";
 import messages from "@/messages/ru.json";
-import type { KnowledgeEntryCard } from "@/modules/knowledge/types";
+import { CASE_TYPE, type KnowledgeEntryCard } from "@/modules/knowledge/types";
 
 const t = messages.Knowledge;
 
 type EntryDetailsProps = { entry: KnowledgeEntryCard; canEdit: boolean };
 
-/** Запись: название, тип, автор, дата и текст. Текст обычный, разметка в нём не работает. */
+/** Запись: название, тип, автор, дата и текст либо поля разбора. Текст обычный, разметка в нём не работает. */
 export function EntryDetails({ entry, canEdit }: EntryDetailsProps) {
   return (
     <article className="flex flex-col gap-4 rounded-xl border bg-card p-6 text-sm text-card-foreground">
@@ -32,7 +33,11 @@ export function EntryDetails({ entry, canEdit }: EntryDetailsProps) {
           </div>
         </dl>
       </div>
-      <p className="max-w-prose leading-6 break-words whitespace-pre-wrap">{entry.body}</p>
+      {entry.type === CASE_TYPE ? (
+        <CaseContentList content={entry} />
+      ) : (
+        <p className="max-w-prose leading-6 break-words whitespace-pre-wrap">{entry.body}</p>
+      )}
     </article>
   );
 }

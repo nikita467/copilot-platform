@@ -196,6 +196,109 @@ describe("форма записи", () => {
   });
 });
 
+describe("разбор", () => {
+  const typeSelect = () => screen.getByRole<HTMLSelectElement>("combobox");
+  const visibleFields = () =>
+    screen.getAllByRole("textbox").map((field) => field.getAttribute("name"));
+
+  it("новая запись: тип меняет поля, введённое не теряется, отправляется всё", async () => {
+    vi.mocked(createEntryAction).mockResolvedValue({ ...initialEntryFormState({}), savedId: "e9" });
+    const user = userEvent.setup();
+    render(<NewEntryButton />);
+    await user.click(screen.getByRole("button", { name: t.newEntry }));
+    await screen.findByRole("dialog");
+    expect(visibleFields()).toEqual(["title", "body"]);
+
+    await user.type(screen.getByRole("textbox", { name: /Текст/ }), "Черновик");
+    await user.selectOptions(typeSelect(), "case");
+    expect(visibleFields()).toEqual(["title", "problem", "actions", "result"]);
+    await user.type(screen.getByRole("textbox", { name: /Проблема/ }), "Оплата падала");
+
+    await user.selectOptions(typeSelect(), "decision");
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Текст/ }).value).toBe(
+      "Черновик",
+    );
+    await user.selectOptions(typeSelect(), "case");
+    await user.click(screen.getByRole("button", { name: t.form.createSubmit }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/knowledge/e9"));
+    const formData = vi.mocked(createEntryAction).mock.calls[0][1];
+    expect([formData.get("type"), formData.get("problem"), formData.get("result")]).toEqual([
+      "case",
+      "Оплата падала",
+      "",
+    ]);
+  });
+
+  it("нет проблемы: фокус на поле, ошибка связана с ним", async () => {
+    vi.mocked(createEntryAction).mockResolvedValue({
+      ...initialEntryFormState({ title: "Разбор", type: "case" }),
+      fieldErrors: { problem: t.form.errors.problemRequired },
+    });
+    const user = userEvent.setup();
+    render(<NewEntryButton />);
+    await user.click(screen.getByRole("button", { name: t.newEntry }));
+    await screen.findByRole("dialog");
+    await user.selectOptions(typeSelect(), "case");
+    await user.click(screen.getByRole("button", { name: t.form.createSubmit }));
+    const error = await screen.findByText(t.form.errors.problemRequired);
+    const problem = screen.getByRole("textbox", { name: /Проблема/ });
+    expect(problem.getAttribute("aria-describedby")).toBe(error.id);
+    expect(document.activeElement).toBe(problem);
+  });
+
+  it("правка: тип один, у обычной записи разбора в списке нет", async () => {
+    const user = userEvent.setup();
+    const content = { type: "case", problem: "Проблема", actions: null, result: "Итог" } as const;
+    const { rerender } = render(
+      <EditEntryButton key="case" entry={{ id: "e1", title: "Разбор", ...content }} />,
+    );
+    await user.click(screen.getByRole("button", { name: t.form.edit }));
+    await screen.findByRole("dialog");
+    const options = () => [...typeSelect().options].map(({ value }) => value);
+    expect(options()).toEqual(["case"]);
+    expect(screen.getByText(t.form.typeLocked.case)).toBeTruthy();
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Результат/ }).value).toBe(
+      "Итог",
+    );
+
+    rerender(
+      <EditEntryButton
+        key="text"
+        entry={{ id: "e2", title: "Релиз", type: "agreement", body: "Текст" }}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: t.form.edit }));
+    await screen.findByRole("dialog");
+    expect(options()).toEqual(["decision", "research", "metric", "agreement"]);
+  });
+
+  it("страница: три поля по порядку, пустое помечено", () => {
+    render(
+      <EntryDetails
+        entry={{
+          id: "e1",
+          title: "Разбор: оплата",
+          type: "case",
+          problem: "Раз\nДва",
+          actions: "Починили",
+          result: null,
+          authorName: "Алина",
+          createdAt: "2026-12-15T12:00:00.000Z",
+          links: [],
+        }}
+        canEdit={false}
+      />,
+    );
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Проблема",
+      "Что сделали",
+      "Результат",
+    ]);
+    expect(screen.getByText("Починили")).toBeTruthy();
+    expect(screen.getAllByText(t.case.empty)).toHaveLength(1);
+  });
+});
+
 it("запись: правка — только если роль может, иначе объяснение на её месте", () => {
   const entry: KnowledgeEntryCard = {
     id: "e1",

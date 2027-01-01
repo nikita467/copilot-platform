@@ -3,6 +3,7 @@ import { listAgents } from "@/modules/agents/repository";
 import { can, type Actor } from "@/modules/auth/permissions";
 import { recordAuditEvent } from "@/modules/audit/service";
 import type { AuditEventInput } from "@/modules/audit/types";
+import { toAuditFields, toEntryColumns, toEntryContent } from "@/modules/knowledge/entry-content";
 import type { EntryInput } from "@/modules/knowledge/entry-form-schema";
 import type { LinkInput } from "@/modules/knowledge/link-form-schema";
 import { toTargetColumns } from "@/modules/knowledge/link-target";
@@ -20,14 +21,15 @@ import {
   type EntryLinkRow,
   type EntryWithAuthor,
 } from "@/modules/knowledge/repository";
-import type { KnowledgeEntryRow, KnowledgeLinkRow } from "@/modules/knowledge/schema";
-import type {
-  KnowledgeEntryCard,
-  KnowledgeEntryListItem,
-  KnowledgeEntryType,
-  KnowledgeLink,
-  LinkedObject,
-  LinkTargets,
+import type { KnowledgeLinkRow } from "@/modules/knowledge/schema";
+import {
+  CASE_TYPE,
+  type KnowledgeEntryCard,
+  type KnowledgeEntryListItem,
+  type KnowledgeEntryType,
+  type KnowledgeLink,
+  type LinkedObject,
+  type LinkTargets,
 } from "@/modules/knowledge/types";
 import { toContainsPattern } from "@/modules/search/like-pattern";
 import { listTasks } from "@/modules/tasks/repository";
@@ -86,7 +88,7 @@ function toLinks(rows: EntryLinkRow[], entryId: string): KnowledgeLink[] {
 /** Запись и её связи в обе стороны. null — записи нет. */
 export async function getKnowledgeEntryCard(id: string): Promise<KnowledgeEntryCard | null> {
   const [row, links] = await Promise.all([findEntryWithAuthor(id), listEntryLinks(id)]);
-  return row ? { ...toListItem(row), body: row.body, links: toLinks(links, id) } : null;
+  return row ? { ...toListItem(row), ...toEntryContent(row), links: toLinks(links, id) } : null;
 }
 
 type TargetOption = LinkTargets["entry"][number];
@@ -113,12 +115,6 @@ type HumanEvent = Pick<AuditEventInput, "action" | "entityType" | "entityId" | "
 
 const recordHumanEvent = (tx: DbTransaction, actorMemberId: string, event: HumanEvent) =>
   recordAuditEvent({ actorType: "human", actorMemberId, ...event }, tx);
-
-const toEntryFields = ({ title, type, body }: KnowledgeEntryRow | EntryInput) => ({
-  title,
-  type,
-  body,
-});
 
 // Менять базу знаний могут владелец и участник (knowledge.edit). Роль проверяем до транзакции:
 // при отказе в базу ничего не пишется.
@@ -147,18 +143,20 @@ export async function createKnowledgeEntryInTransaction(
   input: EntryInput,
   memberId: string,
 ): Promise<{ id: string }> {
-  const entry = await insertEntry(tx, { ...toEntryFields(input), authorId: memberId });
+  const entry = await insertEntry(tx, { ...toEntryColumns(input), authorId: memberId });
   await recordHumanEvent(tx, memberId, {
     action: "created",
     entityType: "knowledge_entry",
     entityId: entry.id,
     before: null,
-    after: { ...toEntryFields(entry), authorId: entry.authorId },
+    after: { ...toAuditFields(entry), authorId: entry.authorId },
   });
   return { id: entry.id };
 }
 
-export type UpdateEntryResult = "updated" | "not_found" | "no_changes" | "forbidden";
+/** type_locked — разбор нельзя сделать обычной записью и наоборот: их поля не совпадают. */
+export type UpdateEntryResult =
+  "updated" | "not_found" | "no_changes" | "type_locked" | "forbidden";
 
 /** Меняет запись. Автор остаётся прежним. Если ничего не поменялось, в базу ничего не пишется. */
 export async function updateKnowledgeEntry(
@@ -171,19 +169,21 @@ export async function updateKnowledgeEntry(
     const entry = await findEntryForUpdate(tx, id);
     if (!entry) return "not_found";
 
-    const before = toEntryFields(entry);
-    const after = toEntryFields(input);
-    const changed =
-      before.title !== after.title || before.type !== after.type || before.body !== after.body;
+    if ((entry.type === CASE_TYPE) !== (input.type === CASE_TYPE)) return "type_locked";
+
+    const columns = toEntryColumns(input);
+    const changed = (Object.keys(columns) as (keyof typeof columns)[]).some(
+      (key) => entry[key] !== columns[key],
+    );
     if (!changed) return "no_changes";
 
-    await updateEntryFields(tx, id, after);
+    await updateEntryFields(tx, id, columns);
     await recordHumanEvent(tx, actor.memberId, {
       action: "updated",
       entityType: "knowledge_entry",
       entityId: id,
-      before,
-      after,
+      before: toAuditFields(entry),
+      after: toAuditFields(columns),
     });
     return "updated";
   });

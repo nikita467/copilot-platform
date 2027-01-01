@@ -1,4 +1,5 @@
 import {
+  FileSearchIcon,
   FlaskConicalIcon,
   GavelIcon,
   HandshakeIcon,
@@ -14,6 +15,7 @@ export const ENTRY_TYPE_ICONS: Record<KnowledgeEntryType, LucideIcon> = {
   research: FlaskConicalIcon,
   metric: TrendingUpIcon,
   agreement: HandshakeIcon,
+  case: FileSearchIcon,
 };
 
 /** Тип записи: иконка и текст. Цвет нейтральный: тип не говорит о риске или срочности. */
