@@ -8,6 +8,7 @@ import { loadTaskCard } from "./controller";
 
 vi.mock("next/cache", () => ({ io: vi.fn() }));
 vi.mock("@/lib/current-member", () => ({ getCurrentUser: vi.fn() }));
+vi.mock("@/modules/knowledge/task-case-service", () => ({ getTaskCases: vi.fn() }));
 vi.mock("@/modules/tasks/service", () => ({ getTaskCard: vi.fn(), getAssigneeOptions: vi.fn() }));
 
 const ID = "b0000000-0000-4000-8000-000000000005";

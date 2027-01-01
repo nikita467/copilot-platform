@@ -3,10 +3,13 @@ import { formatHours } from "@/lib/format";
 import messages from "@/messages/ru.json";
 import type { EntryFormValues } from "@/modules/knowledge/entry-form-schema";
 import {
+  CASE_FIELD_MAX_LENGTH,
+  CASE_TYPE,
   ENTRY_BODY_MAX_LENGTH,
   ENTRY_TITLE_MAX_LENGTH,
   type KnowledgeEntryType,
 } from "@/modules/knowledge/types";
+import type { RetroColumn } from "@/modules/rooms/types";
 import type { CreateTaskFormValues } from "@/modules/tasks/create-task-schema";
 import { TASK_TITLE_MAX_LENGTH } from "@/modules/tasks/task-limits";
 
@@ -23,12 +26,17 @@ export function toTitle(text: string, max: number): string {
   return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`;
 }
 
-export type OutcomePrefill = { task: CreateTaskFormValues; entry: EntryFormValues };
+export type OutcomePrefill = {
+  task: CreateTaskFormValues;
+  entry: EntryFormValues;
+  /** null — разбирать нечего: например, карточка из колонки «Что прошло хорошо». */
+  case: EntryFormValues | null;
+};
 
 type Draft = { taskTitle: string; entryTitle: string; body: string; type: KnowledgeEntryType };
 
 /** Оценку в форму задачи не подставляем: её меняет только человек сам. */
-function toPrefill({ taskTitle, entryTitle, body, type }: Draft): OutcomePrefill {
+function toPrefill({ taskTitle, entryTitle, body, type }: Draft): Omit<OutcomePrefill, "case"> {
   return {
     task: { title: toTitle(taskTitle, TASK_TITLE_MAX_LENGTH), status: "todo" },
     entry: {
@@ -39,40 +47,65 @@ function toPrefill({ taskTitle, entryTitle, body, type }: Draft): OutcomePrefill
   };
 }
 
+/** Разбор с одним известным полем: остальные человек допишет сам, выдумывать их нельзя (ADR 0025). */
+const toCase = (about: string, field: "problem" | "actions", text: string): EntryFormValues => ({
+  title: toTitle(fillTemplate(t.caseTitle, { text: about }), ENTRY_TITLE_MAX_LENGTH),
+  type: CASE_TYPE,
+  [field]: text.slice(0, CASE_FIELD_MAX_LENGTH),
+});
+
 type DecisionSource = {
   roomTitle: string;
   taskTitle: string;
   decision: { text: string; hours: number | null };
 };
 
-/** Решение по пункту повестки → задача с текстом решения и запись типа «Решение». */
-export function prefillFromDecision({ roomTitle, taskTitle, decision }: DecisionSource) {
+/**
+ * Решение по пункту повестки → задача с текстом решения, запись типа «Решение» и разбор,
+ * где решение — это «Что сделали».
+ */
+export function prefillFromDecision({
+  roomTitle,
+  taskTitle,
+  decision,
+}: DecisionSource): OutcomePrefill {
   const hours =
     decision.hours === null
       ? []
       : [fillTemplate(t.decisionHours, { hours: formatHours(decision.hours) })];
   const source = fillTemplate(t.sourceDecision, { room: roomTitle, task: taskTitle });
-  return toPrefill({
-    taskTitle: decision.text,
-    entryTitle: fillTemplate(t.decisionTitle, { task: taskTitle }),
-    body: [decision.text, ...hours, "", source].join("\n"),
-    type: "decision",
-  });
+  const actions = fillTemplate(t.caseActions, { decision: decision.text });
+  return {
+    ...toPrefill({
+      taskTitle: decision.text,
+      entryTitle: fillTemplate(t.decisionTitle, { task: taskTitle }),
+      body: [decision.text, ...hours, "", source].join("\n"),
+      type: "decision",
+    }),
+    case: toCase(taskTitle, "actions", [actions, "", source].join("\n")),
+  };
 }
 
-type CardSource = { roomTitle: string; columnTitle: string; authorName: string; text: string };
+type CardSource = { roomTitle: string; column: RetroColumn; authorName: string; text: string };
 
-/** Карточка ретро → задача и запись типа «Договорённость» с её текстом. */
-export function prefillFromCard({ roomTitle, columnTitle, authorName, text }: CardSource) {
+/**
+ * Карточка ретро → задача и запись типа «Договорённость» с её текстом.
+ * «Что не получилось» — ещё и разбор, где карточка — это «Проблема».
+ */
+export function prefillFromCard({
+  roomTitle,
+  column,
+  authorName,
+  text,
+}: CardSource): OutcomePrefill {
   const source = fillTemplate(t.sourceCard, {
     room: roomTitle,
-    column: columnTitle,
+    column: messages.Rooms.room.retro.columns[column],
     author: authorName,
   });
-  return toPrefill({
-    taskTitle: text,
-    entryTitle: text,
-    body: [text, "", source].join("\n"),
-    type: "agreement",
-  });
+  const body = [text, "", source].join("\n");
+  return {
+    ...toPrefill({ taskTitle: text, entryTitle: text, body, type: "agreement" }),
+    case: column === "went_wrong" ? toCase(text, "problem", body) : null,
+  };
 }

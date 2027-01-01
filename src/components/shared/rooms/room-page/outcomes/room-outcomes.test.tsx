@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { convertToEntryAction, convertToTaskAction } from "@/app/(app)/rooms/[id]/outcome-actions";
 import messages from "@/messages/ru.json";
-import { prefillFromDecision } from "@/modules/rooms/outcome-prefill";
+import { prefillFromCard, prefillFromDecision } from "@/modules/rooms/outcome-prefill";
 
 import { RoomOutcomes } from "./room-outcomes";
 
@@ -122,5 +122,45 @@ describe("запись из решения", () => {
     expect(body.value).toContain("Источник: комната «Планирование релиза 2.0»");
     expect(screen.getByRole<HTMLSelectElement>("combobox", { name: /Тип/ }).value).toBe("decision");
     expect(convertToEntryAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("разбор", () => {
+  it("из решения: выбран тип «Разбор», «Что сделали» заполнено, проблема пустая", async () => {
+    const c = messages.Knowledge.case.fields;
+    const user = userEvent.setup();
+    render(<RoomOutcomes {...props} />);
+    await user.click(screen.getByRole("button", { name: t.toCase }));
+
+    const actions = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+      name: new RegExp(c.actions),
+    });
+    expect(actions.value).toContain("Решили на встрече: Берём в релиз 2.0");
+    const problem = screen.getByRole<HTMLTextAreaElement>("textbox", {
+      name: new RegExp(c.problem),
+    });
+    expect(problem.value).toBe("");
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: /Тип/ }).value).toBe("case");
+    expect(convertToEntryAction).not.toHaveBeenCalled();
+  });
+
+  it("из удачной карточки кнопки нет, из «Что не получилось» — есть", () => {
+    const source = { roomTitle: "Ретро", authorName: "Денис", text: "Текст" };
+    const { rerender } = render(
+      <RoomOutcomes {...props} prefill={prefillFromCard({ ...source, column: "went_well" })} />,
+    );
+    expect(screen.queryByRole("button", { name: t.toCase })).toBeNull();
+    rerender(
+      <RoomOutcomes {...props} prefill={prefillFromCard({ ...source, column: "went_wrong" })} />,
+    );
+    expect(screen.getByRole("button", { name: t.toCase })).toBeTruthy();
+  });
+
+  it("запись из источника уже есть — нет ни «В базу знаний», ни «Сделать разбор»", () => {
+    const entry = { kind: "knowledge_entry", targetId: "e1", title: "Разбор", deleted: false };
+    render(<RoomOutcomes {...props} outcomes={[{ ...entry, kind: "knowledge_entry" }]} />);
+    expect(screen.queryByRole("button", { name: t.toEntry })).toBeNull();
+    expect(screen.queryByRole("button", { name: t.toCase })).toBeNull();
+    expect(screen.getByRole("button", { name: t.toTask })).toBeTruthy();
   });
 });

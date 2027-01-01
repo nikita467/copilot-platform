@@ -1,19 +1,22 @@
 "use client";
 
-import { BookOpenIcon, ListTodoIcon } from "lucide-react";
+import { BookOpenIcon, FileSearchIcon, ListTodoIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-import { initialEntryFormState } from "@/app/(app)/knowledge/form-state";
+import { initialEntryFormState, type EntryFormState } from "@/app/(app)/knowledge/form-state";
 import { convertToEntryAction, convertToTaskAction } from "@/app/(app)/rooms/[id]/outcome-actions";
+import type { TaskFormState } from "@/app/(app)/tasks/task-form-state";
 import { EntrySheet } from "@/components/shared/knowledge/entry-sheet";
 import { NewTaskButton } from "@/components/shared/tasks/new-task/new-task-button";
 import { fillTemplate } from "@/lib/fill-template";
 import messages from "@/messages/ru.json";
+import { CASE_TYPE } from "@/modules/knowledge/types";
 import type { OutcomePrefill } from "@/modules/rooms/outcome-prefill";
 import type { OutcomeSourceKind, RoomOutcomeKind, RoomOutcomeView } from "@/modules/rooms/types";
 
 const t = messages.Rooms.room.outcomes;
+const ONLY_CASE = [CASE_TYPE] as const;
 
 const LINK =
   "inline-flex items-center gap-1 rounded-sm text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring";
@@ -56,7 +59,8 @@ function OutcomeLink({ outcome, id }: { outcome: RoomOutcomeView; id: string }) 
 }
 
 /**
- * Что сделано из решения или карточки, и кнопки «В задачу», «В базу знаний».
+ * Что сделано из решения или карточки, и кнопки «В задачу», «В базу знаний», «Сделать разбор».
+ * Разбор — тоже запись, а запись из одного источника одна: сделали любую — уходят обе кнопки.
  * Кнопка открывает обычную форму, заполненную из текста: создаёт только человек, нажав «Создать».
  */
 export function RoomOutcomes({
@@ -81,7 +85,22 @@ export function RoomOutcomes({
   const onTaskSaved = useCallback(() => setCreated("task"), []);
   const onEntrySaved = useCallback(() => setCreated("knowledge_entry"), []);
 
-  const bind = [roomId, source.kind, source.id] as const;
+  // Новая ссылка приходит вместе с ответом, и форма исчезает раньше, чем успевает вызвать onSaved.
+  // Поэтому об успехе узнаём из самого ответа.
+  async function createTask(previous: TaskFormState, formData: FormData): Promise<TaskFormState> {
+    const next = await convertToTaskAction(roomId, source.kind, source.id, previous, formData);
+    if (next.saved) setCreated("task");
+    return next;
+  }
+  async function createEntry(
+    previous: EntryFormState,
+    formData: FormData,
+  ): Promise<EntryFormState> {
+    const next = await convertToEntryAction(roomId, source.kind, source.id, previous, formData);
+    if (next.savedId !== null) setCreated("knowledge_entry");
+    return next;
+  }
+
   const description = hoursHint ? `${t.sheetDescription} ${hoursHint}` : t.sheetDescription;
   const showTaskButton = canConvert && !has("task");
   const showEntryButton = canConvert && !has("knowledge_entry");
@@ -104,7 +123,7 @@ export function RoomOutcomes({
             label={t.toTask}
             describedBy={describedBy}
             form={{
-              action: convertToTaskAction.bind(null, ...bind),
+              action: createTask,
               initialValues: prefill.task,
               title: t.taskSheetTitle,
               description,
@@ -122,8 +141,23 @@ export function RoomOutcomes({
             describedBy={describedBy}
             title={t.entrySheetTitle}
             description={t.sheetDescription}
-            action={convertToEntryAction.bind(null, ...bind)}
+            action={createEntry}
             initialState={initialEntryFormState(prefill.entry)}
+            submitLabel={t.entrySubmit}
+            onSaved={onEntrySaved}
+          />
+        )}
+        {showEntryButton && prefill.case && (
+          <EntrySheet
+            label={t.toCase}
+            icon={FileSearchIcon}
+            size="sm"
+            describedBy={describedBy}
+            title={t.caseSheetTitle}
+            description={t.caseSheetDescription}
+            action={createEntry}
+            initialState={initialEntryFormState(prefill.case)}
+            types={ONLY_CASE}
             submitLabel={t.entrySubmit}
             onSaved={onEntrySaved}
           />

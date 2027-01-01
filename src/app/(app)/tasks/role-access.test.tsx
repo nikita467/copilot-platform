@@ -7,7 +7,7 @@ import messages from "@/messages/ru.json";
 import { TASK_STATUSES } from "@/modules/tasks/task-status";
 import type { BacklogItem, TaskCard, TaskListItem } from "@/modules/tasks/types";
 
-import { loadAssigneeOptions, loadTaskCard } from "./[id]/controller";
+import { loadAssigneeOptions, loadTaskCard, loadTaskCases } from "./[id]/controller";
 import TaskPage from "./[id]/page";
 import { BacklogSection } from "./backlog-section";
 import { TaskBoardSection } from "./board-section";
@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/lib/current-member", () => ({ currentUserCan: vi.fn() }));
 vi.mock("./actions", () => ({ createTaskAction: vi.fn(), loadAssigneeOptionsAction: vi.fn() }));
 vi.mock("./[id]/actions", () => ({ updateTaskAction: vi.fn(), changeTaskStatusAction: vi.fn() }));
+vi.mock("./[id]/case-actions", () => ({ createTaskCaseAction: vi.fn() }));
 vi.mock("./controller", () => ({
   loadBacklog: vi.fn(),
   loadTaskBoard: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock("./controller", () => ({
 vi.mock("./[id]/controller", () => ({
   loadAssigneeOptions: vi.fn(),
   loadTaskCard: vi.fn(),
+  loadTaskCases: vi.fn(),
   loadTaskSprint: async () => null,
   toEditFormValues: () => ({}),
 }));
@@ -119,6 +121,32 @@ describe("карточка задачи", () => {
   beforeEach(() => {
     vi.mocked(loadTaskCard).mockResolvedValue(card);
     vi.mocked(loadAssigneeOptions).mockResolvedValue([]);
+    vi.mocked(loadTaskCases).mockResolvedValue([]);
+  });
+
+  const makeCase = () => screen.queryByRole("button", { name: messages.TaskCard.case.create });
+
+  it("«Сделать разбор» — у закрытой задачи без разбора и только с правом", async () => {
+    setRole(true);
+    await open();
+    expect(makeCase()).toBeNull();
+    cleanup();
+
+    vi.mocked(loadTaskCard).mockResolvedValue({ ...card, status: "done" });
+    await open();
+    expect(currentUserCan).toHaveBeenCalledWith("knowledge.edit");
+    expect(makeCase()).toBeTruthy();
+    cleanup();
+
+    vi.mocked(loadTaskCases).mockResolvedValue([{ id: "e1", title: "Разбор" }]);
+    await open();
+    expect(makeCase()).toBeNull();
+    cleanup();
+
+    setRole(false);
+    await open();
+    expect(screen.getByRole("link", { name: "Разбор" })).toBeTruthy();
+    expect(buttons()).toEqual([]);
   });
 
   it("можно менять — правка и смена статуса, без объяснений", async () => {

@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { getDb, type DbTransaction } from "@/lib/db/client";
+import { getDb, type DbExecutor, type DbTransaction } from "@/lib/db/client";
 import { agents } from "@/modules/agents/schema";
 import {
   knowledgeEntries,
@@ -13,7 +13,7 @@ import {
 } from "@/modules/knowledge/schema";
 import type { EntryColumns } from "@/modules/knowledge/entry-content";
 import { NO_REVIEW, type ReviewColumns } from "@/modules/knowledge/entry-review";
-import type { KnowledgeEntryType, LinkTarget } from "@/modules/knowledge/types";
+import { CASE_TYPE, type KnowledgeEntryType, type LinkTarget } from "@/modules/knowledge/types";
 import type { AnomalyRef } from "@/modules/metrics/types";
 import { tasks } from "@/modules/tasks/schema";
 import { teamMembers } from "@/modules/team/schema";
@@ -128,6 +128,27 @@ export async function listAnomalyCases(anomalies: AnomalyRef[]): Promise<Knowled
     .select()
     .from(knowledgeEntries)
     .where(and(isNull(knowledgeEntries.deletedAt), or(...isOneOf)));
+}
+
+/** Разборы, которые «Основаны на» этой задаче, старые сверху. */
+export async function listTaskCases(
+  taskId: string,
+  executor: DbExecutor = getDb(),
+): Promise<{ id: string; title: string }[]> {
+  return executor
+    .select({ id: knowledgeEntries.id, title: knowledgeEntries.title })
+    .from(knowledgeLinks)
+    .innerJoin(knowledgeEntries, eq(knowledgeLinks.sourceEntryId, knowledgeEntries.id))
+    .where(
+      and(
+        eq(knowledgeLinks.targetTaskId, taskId),
+        eq(knowledgeLinks.type, "based_on"),
+        isNull(knowledgeLinks.deletedAt),
+        eq(knowledgeEntries.type, CASE_TYPE),
+        isNull(knowledgeEntries.deletedAt),
+      ),
+    )
+    .orderBy(asc(knowledgeEntries.createdAt), asc(knowledgeEntries.id));
 }
 
 /** Меняет содержание и снимает «Проверено»: проверяли прежний текст. */
