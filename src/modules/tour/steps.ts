@@ -11,6 +11,7 @@ export const TOUR_STEPS = [
   "confirm",
   "journal",
   "room",
+  "knowledge",
   "report",
 ] as const;
 export type TourStep = (typeof TOUR_STEPS)[number];
@@ -24,6 +25,7 @@ export const TOUR_BLOCKS = [
   "workload",
   "journal",
   "agenda",
+  "case",
   "download",
 ] as const;
 export type TourBlock = (typeof TOUR_BLOCKS)[number];
@@ -35,6 +37,7 @@ export const STEP_BLOCKS: Record<TourStep, TourBlock> = {
   confirm: "workload",
   journal: "journal",
   room: "agenda",
+  knowledge: "case",
   report: "download",
 };
 
@@ -45,7 +48,11 @@ export const tourBlock = (block: TourBlock) => ({ "data-tour": block });
 export const hiddenDuringTourBlock = (block: TourBlock) => ({ "data-tour-hidden": block });
 
 /** Демо-записи, которые показывает экскурсия. null — запись удалили: шаг откроет список. */
-export type TourTargets = { taskId: string | null; roomId: string | null };
+export type TourTargets = {
+  taskId: string | null;
+  roomId: string | null;
+  entryId: string | null;
+};
 
 const tourStepSchema = z.enum(TOUR_STEPS);
 
@@ -55,7 +62,7 @@ export function parseTourStep(raw: string | null): TourStep | null {
   return result.success ? result.data : null;
 }
 
-function getStepPath(step: TourStep, { taskId, roomId }: TourTargets): string {
+function getStepPath(step: TourStep, { taskId, roomId, entryId }: TourTargets): string {
   switch (step) {
     case "conversion":
       return "/dashboard";
@@ -68,6 +75,8 @@ function getStepPath(step: TourStep, { taskId, roomId }: TourTargets): string {
       return taskId === null ? "/tasks" : `/tasks/${taskId}`;
     case "room":
       return roomId === null ? "/rooms" : `/rooms/${roomId}`;
+    case "knowledge":
+      return entryId === null ? "/knowledge" : `/knowledge/${entryId}`;
     case "report":
       return "/dashboard/report";
   }
@@ -79,4 +88,8 @@ export function getTourHref(step: TourStep, targets: TourTargets): string {
 }
 
 /** Первый шаг не зависит от демо-записей: кнопке запуска они не нужны. */
-export const TOUR_START_HREF = getTourHref(TOUR_STEPS[0], { taskId: null, roomId: null });
+export const TOUR_START_HREF = getTourHref(TOUR_STEPS[0], {
+  taskId: null,
+  roomId: null,
+  entryId: null,
+});

@@ -45,5 +45,8 @@ export const INITIAL_LINK_FORM_STATE: LinkFormState = {
   added: false,
 };
 
+/** Ответ кнопкам «Проверено» и «Снять отметку». null — ещё не нажимали. */
+export type ReviewState = { message: string; isError: boolean } | null;
+
 /** Ответ кнопке «Убрать связь». error — null, если связь убрана. */
 export type RemoveLinkState = { error: string | null };

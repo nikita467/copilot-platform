@@ -92,13 +92,13 @@ const PAGES: { path: string; data: string; actions: string[] }[] = [
   { path: "/knowledge", data: "Договорённость: релиз 2.0", actions: [m.Knowledge.newEntry] },
   {
     path: `/knowledge/${KNOWLEDGE_IDS.caseComplaints}`,
-    data: m.Knowledge.case.fields.problem,
-    actions: [m.Knowledge.form.edit, m.Knowledge.links.submit],
+    data: m.Knowledge.review.reviewed,
+    actions: [m.Knowledge.form.edit, m.Knowledge.links.submit, m.Knowledge.review.unmark],
   },
   {
     path: `/knowledge/${KNOWLEDGE_IDS.release}`,
-    data: "Договорённость: релиз 2.0",
-    actions: [m.Knowledge.form.edit, m.Knowledge.links.submit],
+    data: m.Knowledge.review.notReviewed,
+    actions: [m.Knowledge.form.edit, m.Knowledge.links.submit, m.Knowledge.review.mark],
   },
   { path: "/settings/team", data: "Артём", actions: [`${m.Settings.team.submit}:`] },
 ];

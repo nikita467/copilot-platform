@@ -4,7 +4,16 @@ import type { LinkTargetKind } from "@/modules/knowledge/types";
 import messages from "@/messages/ru.json";
 import * as service from "@/modules/knowledge/service";
 
-import { addLinkAction, createEntryAction, removeLinkAction, updateEntryAction } from "./actions";
+import * as reviewService from "@/modules/knowledge/review-service";
+
+import {
+  addLinkAction,
+  createEntryAction,
+  removeLinkAction,
+  reviewEntryAction,
+  unreviewEntryAction,
+  updateEntryAction,
+} from "./actions";
 import { INITIAL_LINK_FORM_STATE, initialEntryFormState } from "./form-state";
 import { buildKnowledgeHref, parseKnowledgeId, parseKnowledgeQuery } from "./query";
 
@@ -17,6 +26,11 @@ vi.mock("@/modules/knowledge/service", () => ({
   createKnowledgeEntry: vi.fn(),
   removeKnowledgeLink: vi.fn(),
   updateKnowledgeEntry: vi.fn(),
+}));
+
+vi.mock("@/modules/knowledge/review-service", () => ({
+  reviewKnowledgeEntry: vi.fn(),
+  unreviewKnowledgeEntry: vi.fn(),
 }));
 
 const ID = "a2000000-0000-4000-8000-000000000001";
@@ -98,6 +112,51 @@ describe("форма записи", () => {
     const state = await updateEntryAction("1 or 1=1", START, toFormData(VALUES));
     expect(state.formError).toBe(t.form.notFound);
     expect(updateKnowledgeEntry).not.toHaveBeenCalled();
+  });
+});
+
+describe("«Проверено»", () => {
+  const VERSION = "2026-12-15T12:00:00.000Z";
+  const { reviewKnowledgeEntry, unreviewKnowledgeEntry } = vi.mocked(reviewService);
+
+  it.each([
+    ["reviewed", t.review.done, false, true],
+    ["already_reviewed", t.review.errors.alreadyReviewed, true, true],
+    ["changed", t.review.errors.changed, true, true],
+    ["incomplete", t.review.errors.incomplete, true, true],
+    ["not_found", t.form.notFound, true, true],
+    ["forbidden", messages.Auth.forbidden, true, false],
+  ] as const)("отметить: %s", async (result, message, isError, refreshed) => {
+    reviewKnowledgeEntry.mockResolvedValue(result);
+    expect(await reviewEntryAction(ID, VERSION)).toEqual({ message, isError });
+    expect(reviewKnowledgeEntry).toHaveBeenCalledWith(ID, VERSION, ME);
+    expect(revalidatePath).toHaveBeenCalledTimes(refreshed ? 1 : 0);
+  });
+
+  it.each([
+    ["unreviewed", t.review.undone, false],
+    ["not_reviewed", t.review.errors.notReviewed, true],
+  ] as const)("снять: %s", async (result, message, isError) => {
+    unreviewKnowledgeEntry.mockResolvedValue(result);
+    expect(await unreviewEntryAction(ID)).toEqual({ message, isError });
+  });
+
+  it("неверный ввод до сервиса не доходит, сбой базы — без подробностей", async () => {
+    for (const state of [
+      await reviewEntryAction("nope", VERSION),
+      await reviewEntryAction(ID, "вчера"),
+      await unreviewEntryAction("nope"),
+    ]) {
+      expect(state).toEqual({ message: t.form.notFound, isError: true });
+    }
+    expect(reviewKnowledgeEntry).not.toHaveBeenCalled();
+    expect(unreviewKnowledgeEntry).not.toHaveBeenCalled();
+
+    reviewKnowledgeEntry.mockRejectedValue(new Error("пароль базы"));
+    expect(await reviewEntryAction(ID, VERSION)).toEqual({
+      message: t.review.errors.save,
+      isError: true,
+    });
   });
 });
 

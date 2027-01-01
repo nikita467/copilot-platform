@@ -7,6 +7,8 @@ import type { AppRole } from "@/modules/users/schema";
 const ALLOWED_ROLES = {
   "tasks.edit": ["owner", "member"],
   "knowledge.edit": ["owner", "member"],
+  // Отметка «Проверено» у записи (ADR 0026).
+  "knowledge.review": ["owner"],
   "rooms.edit": ["owner", "member"],
   // Спринты (ADR 0022): задачи в них добавляет вся команда, а создаёт, правит и закрывает владелец.
   "sprints.plan": ["owner", "member"],

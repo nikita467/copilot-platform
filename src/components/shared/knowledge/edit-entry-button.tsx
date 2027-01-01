@@ -8,11 +8,18 @@ import { initialEntryFormState } from "@/app/(app)/knowledge/form-state";
 import { EntrySheet } from "@/components/shared/knowledge/entry-sheet";
 import { toEntryFormValues } from "@/modules/knowledge/entry-form-schema";
 import messages from "@/messages/ru.json";
-import { CASE_TYPE, type EntryContent, TEXT_ENTRY_TYPES } from "@/modules/knowledge/types";
+import {
+  CASE_TYPE,
+  type EntryContent,
+  type EntryReview,
+  TEXT_ENTRY_TYPES,
+} from "@/modules/knowledge/types";
 
 const t = messages.Knowledge.form;
 
-type EditEntryButtonProps = { entry: { id: string; title: string } & EntryContent };
+type EditEntryButtonProps = {
+  entry: { id: string; title: string; review: EntryReview | null } & EntryContent;
+};
 
 /** «Редактировать»: та же форма с текущими полями. После сохранения рядом появляется подтверждение. */
 export function EditEntryButton({ entry }: EditEntryButtonProps) {
@@ -30,7 +37,11 @@ export function EditEntryButton({ entry }: EditEntryButtonProps) {
         label={t.edit}
         icon={PencilIcon}
         title={t.editTitle}
-        description={t.editDescription}
+        description={
+          entry.review
+            ? `${t.editDescription} ${messages.Knowledge.review.editHint}`
+            : t.editDescription
+        }
         action={updateEntryAction.bind(null, entry.id)}
         initialState={initialEntryFormState(toEntryFormValues(entry))}
         types={isCase ? [CASE_TYPE] : TEXT_ENTRY_TYPES}

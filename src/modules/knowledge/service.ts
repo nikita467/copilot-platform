@@ -5,10 +5,12 @@ import { recordAuditEvent } from "@/modules/audit/service";
 import type { AuditEventInput } from "@/modules/audit/types";
 import { toAuditFields, toEntryColumns, toEntryContent } from "@/modules/knowledge/entry-content";
 import type { EntryInput } from "@/modules/knowledge/entry-form-schema";
+import { isSelfReview, NO_REVIEW, toReviewAuditFields } from "@/modules/knowledge/entry-review";
 import type { LinkInput } from "@/modules/knowledge/link-form-schema";
 import { toTargetColumns } from "@/modules/knowledge/link-target";
 import {
   countEntries,
+  findEntryId,
   findEntryForUpdate,
   findEntryWithAuthor,
   insertEntry,
@@ -24,6 +26,7 @@ import {
 import type { KnowledgeLinkRow } from "@/modules/knowledge/schema";
 import {
   CASE_TYPE,
+  type EntryReview,
   type KnowledgeEntryCard,
   type KnowledgeEntryListItem,
   type KnowledgeEntryType,
@@ -37,12 +40,23 @@ import { listTasks } from "@/modules/tasks/repository";
 // Каждое изменение и его событие в журнале — в одной транзакции: сохранится всё или ничего.
 // Права (ADR 0012): смотрят все роли, меняют владелец и участник (knowledge.edit).
 
+function toReview(row: EntryWithAuthor): EntryReview | null {
+  const { authorId, reviewedAt, reviewedById, reviewerName } = row;
+  if (reviewedAt === null || reviewedById === null || reviewerName === null) return null;
+  return {
+    reviewerName,
+    reviewedAt: reviewedAt.toISOString(),
+    isSelfReview: isSelfReview(authorId, reviewedById),
+  };
+}
+
 const toListItem = (row: EntryWithAuthor): KnowledgeEntryListItem => ({
   id: row.id,
   title: row.title,
   type: row.type,
   authorName: row.authorName,
   createdAt: row.createdAt.toISOString(),
+  review: toReview(row),
 });
 
 type EntryFilter = { type: KnowledgeEntryType | null; query: string };
@@ -88,7 +102,19 @@ function toLinks(rows: EntryLinkRow[], entryId: string): KnowledgeLink[] {
 /** Запись и её связи в обе стороны. null — записи нет. */
 export async function getKnowledgeEntryCard(id: string): Promise<KnowledgeEntryCard | null> {
   const [row, links] = await Promise.all([findEntryWithAuthor(id), listEntryLinks(id)]);
-  return row ? { ...toListItem(row), ...toEntryContent(row), links: toLinks(links, id) } : null;
+  if (!row) return null;
+  return {
+    ...toListItem(row),
+    ...toEntryContent(row),
+    links: toLinks(links, id),
+    authorId: row.authorId,
+    version: row.updatedAt.toISOString(),
+  };
+}
+
+/** Есть ли такая запись. Нужно экскурсии (ADR 0017). */
+export async function knowledgeEntryExists(id: string): Promise<boolean> {
+  return (await findEntryId(id)) !== null;
 }
 
 type TargetOption = LinkTargets["entry"][number];
@@ -158,7 +184,10 @@ export async function createKnowledgeEntryInTransaction(
 export type UpdateEntryResult =
   "updated" | "not_found" | "no_changes" | "type_locked" | "forbidden";
 
-/** Меняет запись. Автор остаётся прежним. Если ничего не поменялось, в базу ничего не пишется. */
+/**
+ * Меняет запись и снимает «Проверено» (ADR 0026). Автор остаётся прежним.
+ * Если ничего не поменялось, в базу ничего не пишется и отметка остаётся.
+ */
 export async function updateKnowledgeEntry(
   id: string,
   input: EntryInput,
@@ -182,8 +211,12 @@ export async function updateKnowledgeEntry(
       action: "updated",
       entityType: "knowledge_entry",
       entityId: id,
-      before: toAuditFields(entry),
-      after: toAuditFields(columns),
+      // Поля отметки попадут в журнал, только если она была: одинаковые он отбрасывает.
+      before: { ...toAuditFields(entry), ...toReviewAuditFields(entry) },
+      after: {
+        ...toAuditFields(columns),
+        ...toReviewAuditFields({ ...NO_REVIEW, authorId: entry.authorId }),
+      },
     });
     return "updated";
   });

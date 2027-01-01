@@ -1,5 +1,6 @@
 import { shiftIsoDate, toLocalIsoDate } from "@/lib/date";
 import type { Database } from "@/lib/db/client";
+import { NO_REVIEW } from "@/modules/knowledge/entry-review";
 import { toTargetColumns } from "@/modules/knowledge/link-target";
 import { hashPassword } from "@/modules/auth/password";
 import type { NewKnowledgeEntryRow } from "@/modules/knowledge/schema";
@@ -101,9 +102,12 @@ export function buildNotificationRows(now: Date): NewNotification[] {
 
 /** Строки записей базы знаний: время отсчитывается от `now`. */
 export function buildKnowledgeRows(now: Date): NewKnowledgeEntryRow[] {
-  return DEMO_KNOWLEDGE_ENTRIES.map(({ hoursAgo, ...entry }) => {
-    const createdAt = new Date(now.getTime() - hoursAgo * HOUR_MS);
-    return { ...entry, createdAt, updatedAt: createdAt };
+  const ago = (hours: number) => new Date(now.getTime() - hours * HOUR_MS);
+  return DEMO_KNOWLEDGE_ENTRIES.map(({ hoursAgo, review, ...entry }) => {
+    const createdAt = ago(hoursAgo);
+    if (!review) return { ...entry, ...NO_REVIEW, createdAt, updatedAt: createdAt };
+    const reviewedAt = ago(review.hoursAgo);
+    return { ...entry, createdAt, updatedAt: reviewedAt, reviewedAt, reviewedById: review.byId };
   });
 }
 

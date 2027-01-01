@@ -59,6 +59,10 @@ export function buildKnowledgeHref({ view, kinds, type, q }: KnowledgeQuery): st
   return query ? `/knowledge?${query}` : "/knowledge";
 }
 
+/** Версия записи приходит из браузера вместе с нажатием «Проверено». */
+export const parseEntryVersion = (raw: unknown): string | null =>
+  z.iso.datetime().safeParse(raw).data ?? null;
+
 /** id из адреса или из браузера: всё, что не uuid, — null. */
 export function parseKnowledgeId(raw: unknown): string | null {
   const result = z.uuid().safeParse(raw);
