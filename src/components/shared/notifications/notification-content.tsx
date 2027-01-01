@@ -19,14 +19,14 @@ const isDecided = ({ proposalStatus }: NotificationView) =>
 type NotificationContentProps = {
   item: NotificationView;
   /** Нажали на ссылку: выпадающему списку пора закрыться. */
-  onNavigate?: () => void;
+  onNavigate: () => void;
 };
 
-/** Содержимое уведомления — одинаковое на странице и под колокольчиком. */
+/** Содержимое одного уведомления в списке под колокольчиком. */
 export function NotificationContent({ item, onNavigate }: NotificationContentProps) {
   const href = getNotificationHref(item);
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <NotificationTypeBadge type={item.type} />
         {!item.isRead && (

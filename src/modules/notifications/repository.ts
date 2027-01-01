@@ -1,12 +1,8 @@
-import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import { getDb, type DbTransaction } from "@/lib/db/client";
 import { notifications, type NewNotification } from "@/modules/notifications/schema";
-import type {
-  NotificationCounts,
-  NotificationFilter,
-  NotificationItem,
-} from "@/modules/notifications/types";
+import type { NotificationItem } from "@/modules/notifications/types";
 import { assistantProposals } from "@/modules/proposals/schema";
 import { tasks } from "@/modules/tasks/schema";
 
@@ -17,52 +13,45 @@ function ownedBy(recipientId: string) {
   return and(eq(notifications.recipientId, recipientId), isNull(notifications.deletedAt));
 }
 
-type SelectOptions = { filter: NotificationFilter; limit?: number };
-
-/** Уведомления получателя, новые сверху. Если задачу удалили, taskId — null. */
+/**
+ * Уведомления получателя: сначала непрочитанные, внутри — новые сверху.
+ * Если задачу удалили, taskId — null.
+ */
 export async function selectNotifications(
   recipientId: string,
-  { filter, limit }: SelectOptions,
+  limit: number,
 ): Promise<NotificationItem[]> {
-  const query = getDb()
-    .select({
-      id: notifications.id,
-      type: notifications.type,
-      title: notifications.title,
-      body: notifications.body,
-      taskId: tasks.id,
-      proposalId: assistantProposals.id,
-      proposalStatus: assistantProposals.status,
-      isRead: notifications.isRead,
-      createdAt: notifications.createdAt,
-    })
-    .from(notifications)
-    .leftJoin(tasks, and(eq(notifications.taskId, tasks.id), isNull(tasks.deletedAt)))
-    .leftJoin(
-      assistantProposals,
-      and(
-        eq(notifications.proposalId, assistantProposals.id),
-        isNull(assistantProposals.deletedAt),
-      ),
-    )
-    .where(
-      and(ownedBy(recipientId), filter === "unread" ? eq(notifications.isRead, false) : undefined),
-    )
-    // id — на случай одинакового времени, чтобы порядок не прыгал.
-    .orderBy(desc(notifications.createdAt), desc(notifications.id))
-    .$dynamic();
-  return limit === undefined ? query : query.limit(limit);
+  return (
+    getDb()
+      .select({
+        id: notifications.id,
+        type: notifications.type,
+        title: notifications.title,
+        body: notifications.body,
+        taskId: tasks.id,
+        proposalId: assistantProposals.id,
+        proposalStatus: assistantProposals.status,
+        isRead: notifications.isRead,
+        createdAt: notifications.createdAt,
+      })
+      .from(notifications)
+      .leftJoin(tasks, and(eq(notifications.taskId, tasks.id), isNull(tasks.deletedAt)))
+      .leftJoin(
+        assistantProposals,
+        and(
+          eq(notifications.proposalId, assistantProposals.id),
+          isNull(assistantProposals.deletedAt),
+        ),
+      )
+      .where(ownedBy(recipientId))
+      // id — на случай одинакового времени, чтобы порядок не прыгал.
+      .orderBy(asc(notifications.isRead), desc(notifications.createdAt), desc(notifications.id))
+      .limit(limit)
+  );
 }
 
-export async function countNotifications(recipientId: string): Promise<NotificationCounts> {
-  const [counts] = await getDb()
-    .select({
-      total: count(),
-      unread: sql<number>`count(*) filter (where ${notifications.isRead} = false)`.mapWith(Number),
-    })
-    .from(notifications)
-    .where(ownedBy(recipientId));
-  return counts;
+export async function countUnreadNotifications(recipientId: string): Promise<number> {
+  return getDb().$count(notifications, and(ownedBy(recipientId), eq(notifications.isRead, false)));
 }
 
 export async function notificationExists(

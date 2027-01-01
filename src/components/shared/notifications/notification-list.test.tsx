@@ -4,9 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import messages from "@/messages/ru.json";
-import type { NotificationFilter } from "@/modules/notifications/types";
 
-import { NotificationPanel } from "./notification-panel";
+import { NotificationList } from "./notification-list";
 import type { NotificationView } from "./notification-view";
 
 const t = messages.Notifications;
@@ -39,22 +38,13 @@ const ITEMS = [
   view({ id: "n3", type: "assistant_suggestion", title: "Предложение", isRead: true }),
 ];
 
-function panel(filter: NotificationFilter, items = ITEMS, hasUnread = true) {
-  return (
-    <NotificationPanel
-      items={items}
-      hasUnread={hasUnread}
-      filter={filter}
-      filterHrefs={{ unread: "/notifications", all: "/notifications?filter=all" }}
-      empty={<p>Пусто</p>}
-    />
-  );
-}
-
-function renderPanel(items = ITEMS, hasUnread = true) {
-  render(panel("unread", items, hasUnread));
+function renderList(items = ITEMS, hasUnread = true) {
+  render(<NotificationList items={items} hasUnread={hasUnread} onNavigate={() => {}} />);
   return userEvent.setup();
 }
+
+const markButton = (title: string) =>
+  screen.queryByRole("button", { name: t.markReadFor.replace("{title}", title) });
 
 beforeEach(() => vi.resetAllMocks());
 afterEach(() => {
@@ -62,9 +52,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("NotificationPanel", () => {
-  it("у каждого типа есть иконка и текст, у непрочитанных — «Новое»", () => {
-    renderPanel();
+describe("NotificationList", () => {
+  it("у каждого типа есть иконка и текст, у непрочитанных — «Новое» и кнопка", () => {
+    renderList();
     const [overdue, overload, suggestion] = within(
       screen.getByRole("region", { name: t.list }),
     ).getAllByRole("listitem");
@@ -77,26 +67,26 @@ describe("NotificationPanel", () => {
     }
     expect(within(overdue).getByText(t.isNew)).toBeTruthy();
     expect(within(suggestion).queryByText(t.isNew)).toBeNull();
+    expect(markButton("Задача просрочена")?.textContent).toBe(t.markRead);
+    expect(markButton("Предложение")).toBeNull();
   });
 
   it("заголовок ведёт на задачу, а без задачи — просто текст", () => {
-    renderPanel();
+    renderList();
     const link = screen.getByRole("link", { name: "Задача просрочена" });
     expect(link.getAttribute("href")).toBe("/tasks/t1");
     expect(screen.queryByRole("link", { name: "Перегружен" })).toBeNull();
   });
 
   it("пометка о подтверждении — только у предложения ассистента", () => {
-    renderPanel();
+    renderList();
     expect(screen.getAllByText(t.confirmationNeeded)).toHaveLength(1);
   });
 
-  it("«Прочитано» отправляет id, сообщает результат и переводит фокус на список", async () => {
+  it("«Отметить прочитанным» отправляет id, сообщает результат и переводит фокус на список", async () => {
     actions.markNotificationReadAction.mockResolvedValue({ message: t.markedRead, isError: false });
-    const user = renderPanel();
-    await user.click(
-      screen.getByRole("button", { name: t.markReadFor.replace("{title}", "Задача просрочена") }),
-    );
+    const user = renderList();
+    await user.click(markButton("Задача просрочена")!);
 
     expect(actions.markNotificationReadAction).toHaveBeenCalledExactlyOnceWith("n1");
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe(t.markedRead));
@@ -106,7 +96,7 @@ describe("NotificationPanel", () => {
   it("при ошибке показывает текст и оставляет фокус на кнопке", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     actions.markAllNotificationsReadAction.mockRejectedValue(new Error("нет сети"));
-    const user = renderPanel();
+    const user = renderList();
     const button = screen.getByRole("button", { name: t.markAllRead });
     await user.click(button);
 
@@ -114,27 +104,9 @@ describe("NotificationPanel", () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it("смена фильтра сохраняет фокус на ссылке и убирает прошлое сообщение", async () => {
-    actions.markAllNotificationsReadAction.mockResolvedValue({
-      message: t.markedAllRead,
-      isError: false,
-    });
-    const { rerender } = render(panel("unread"));
-    await userEvent.setup().click(screen.getByRole("button", { name: t.markAllRead }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(t.markedAllRead));
-
-    const link = screen.getByRole("link", { name: t.filterAll });
-    link.focus();
-    rerender(panel("all"));
-
-    expect(document.activeElement).toBe(link);
-    expect(link.getAttribute("aria-current")).toBe("true");
-    expect(screen.getByRole("status").textContent).toBe("");
-  });
-
-  it("нечего читать — нет «Прочитать все», вместо списка подсказка", () => {
-    renderPanel([], false);
-    expect(screen.queryByRole("button", { name: t.markAllRead })).toBeNull();
-    expect(screen.getByText("Пусто")).toBeTruthy();
+  it("всё прочитано — нет ни одной кнопки, список остаётся", () => {
+    renderList([ITEMS[2]], false);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 });

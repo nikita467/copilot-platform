@@ -1,5 +1,4 @@
 import {
-  BellIcon,
   BotIcon,
   CalendarRangeIcon,
   LayoutDashboardIcon,
@@ -59,11 +58,6 @@ const SECTIONS = {
     href: "/knowledge",
     label: "База знаний",
     icon: NetworkIcon,
-  },
-  notifications: {
-    href: "/notifications",
-    label: "Уведомления",
-    icon: BellIcon,
   },
   settings: {
     href: "/settings",

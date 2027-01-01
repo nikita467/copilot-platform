@@ -12,7 +12,7 @@ vi.mock("@/lib/db/client", () => ({
   withTransaction: vi.fn((work: (tx: unknown) => Promise<unknown>) => work(fakeTx)),
 }));
 vi.mock("@/modules/notifications/repository", () => ({
-  countNotifications: vi.fn(),
+  countUnreadNotifications: vi.fn(),
   markUnreadAsRead: vi.fn(),
   notificationExists: vi.fn(),
   selectNotifications: vi.fn(),

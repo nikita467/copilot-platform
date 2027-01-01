@@ -2,30 +2,14 @@ import type { NotificationView } from "@/components/shared/notifications/notific
 import { getCurrentMemberId } from "@/lib/current-member";
 import { formatDateTime } from "@/lib/format";
 import { logActionError } from "@/lib/log-action-error";
-import { getNotifications, getNotificationSummary } from "@/modules/notifications/service";
-import type {
-  NotificationCounts,
-  NotificationFilter,
-  NotificationItem,
-} from "@/modules/notifications/types";
+import { getNotificationSummary } from "@/modules/notifications/service";
+import type { NotificationItem } from "@/modules/notifications/types";
 
-import { parseNotificationFilter, type RawSearchParams } from "./query";
-
-// Контроллер уведомлений: проверяет параметры адреса и зовёт сервис. В базу не ходит.
+// Контроллер уведомлений: зовёт сервис. В базу не ходит. Своей страницы у раздела нет (ADR 0027).
 
 /** Дату форматирует сервер: в браузере с другим часовым поясом текст не разойдётся с разметкой. */
 function toView({ createdAt, ...item }: NotificationItem): NotificationView {
   return { ...item, createdAt: createdAt.toISOString(), createdAtLabel: formatDateTime(createdAt) };
-}
-
-export async function loadNotifications(searchParams: RawSearchParams): Promise<{
-  filter: NotificationFilter;
-  items: NotificationView[];
-  counts: NotificationCounts;
-}> {
-  const filter = parseNotificationFilter(searchParams);
-  const { items, counts } = await getNotifications(await getCurrentMemberId(), filter);
-  return { filter, items: items.map(toView), counts };
 }
 
 /** Данные колокольчика. null — не загрузились: шапка не должна ронять всю страницу. */
@@ -34,8 +18,8 @@ export async function loadNotificationSummary(): Promise<{
   unread: number;
 } | null> {
   try {
-    const { items, counts } = await getNotificationSummary(await getCurrentMemberId());
-    return { items: items.map(toView), unread: counts.unread };
+    const { items, unread } = await getNotificationSummary(await getCurrentMemberId());
+    return { items: items.map(toView), unread };
   } catch (error) {
     logActionError(error);
     return null;
