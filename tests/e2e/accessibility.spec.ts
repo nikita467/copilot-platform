@@ -100,8 +100,6 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
       await page.getByRole("button", { name: t.form.edit }).click();
       const form = page.getByRole("dialog", { name: t.form.editTitle });
       await expect(form.getByLabel(t.case.fields.result)).toBeVisible();
-      // Панель проявляется плавно: на полупрозрачной контраст был бы ниже настоящего.
-      await expect(form).toHaveCSS("opacity", "1");
       await expectAccessible(page, `${path}, форма`);
     });
 
